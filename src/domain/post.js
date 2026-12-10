@@ -82,6 +82,7 @@ export function normalizePost(raw) {
     submitterCode: raw.submitterCode || `GC-${String(raw.id ?? "").toUpperCase()}`,
     lookupTokenHash: raw.lookupTokenHash || "",
     viewCount: Number.isFinite(raw.viewCount) ? Math.max(0, raw.viewCount) : 0,
+    likeCount: Number.isFinite(raw.likeCount) ? Math.max(0, raw.likeCount) : 0,
     isVirtual: raw.isVirtual === true || raw.dataSource === "seed" || raw.data_source === "seed",
     dataSource: raw.dataSource || raw.data_source || (raw.disclaimer ? "seed" : "user"),
   };

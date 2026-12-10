@@ -132,6 +132,7 @@ create table public.posts (
   owner_email text not null default '',
   submitter_code text not null unique,
   view_count integer not null default 0 check (view_count >= 0),
+  like_count integer not null default 0 check (like_count >= 0),
   created_at date not null default (timezone('Asia/Seoul', now()))::date,
   updated_at date not null default (timezone('Asia/Seoul', now()))::date,
   constraint posts_subtype_pass_chk check (
@@ -170,6 +171,7 @@ set search_path = public, extensions, pg_temp
 as $$
 begin
   if tg_op = 'INSERT' then
+    new.like_count := 0;
     if auth.uid() is not null or coalesce(auth.role(), '') in ('anon', 'authenticated') then
       new.submitted_by := auth.uid();
       new.review_status := '검토대기';
@@ -193,6 +195,14 @@ begin
       new.is_virtual := old.is_virtual;
       new.data_source := old.data_source;
       new.review_status := old.review_status;
+    end if;
+    if (
+      to_jsonb(new) - array['view_count', 'like_count', 'updated_at']
+    ) = (
+      to_jsonb(old) - array['view_count', 'like_count', 'updated_at']
+    ) then
+      new.updated_at := old.updated_at;
+      return new;
     end if;
   end if;
   new.updated_at := (timezone('Asia/Seoul', now()))::date;
@@ -246,6 +256,12 @@ create table public.post_views (
   viewer_key text not null,
   viewed_at timestamptz not null default now()
 );
+create unique index post_views_post_viewer_day_uidx
+  on public.post_views (
+    post_id,
+    viewer_key,
+    ((viewed_at at time zone 'Asia/Seoul')::date)
+  );
 create table public.post_likes (
   user_key text not null,
   post_id uuid not null references public.posts (id) on delete cascade,
@@ -279,7 +295,8 @@ select
   p.short_tip, p.content, p.preparation_process, p.difficulties, p.advice_to_juniors,
   p.job_detail, p.tags, p.ai_summary,
   public.public_author_label(p.visibility, p.author_name, p.career_field) as author_name,
-  p.visibility, p.consent, p.review_status, p.view_count, p.created_at, p.updated_at
+  p.visibility, p.consent, p.review_status, p.view_count, p.created_at, p.updated_at,
+  p.like_count
 from public.posts p
 where p.consent = '동의' and p.review_status = '승인';
 
@@ -496,3 +513,105 @@ grant execute on function public.submit_experience(jsonb) to anon, authenticated
 grant execute on function public.lookup_submission(text, text) to anon, authenticated;
 grant execute on function public.public_author_label(text, text, text) to anon, authenticated;
 grant execute on function public.json_text_array(jsonb, text, text) to anon, authenticated;
+
+create or replace function public.is_public_experience(p_id uuid)
+returns boolean
+language sql
+stable
+set search_path = public, extensions, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.posts
+    where id = p_id
+      and consent = '동의'
+      and review_status = '승인'
+  );
+$$;
+
+create or replace function public.record_public_view(p_post_id uuid, p_viewer_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  v_key text := btrim(coalesce(p_viewer_key, ''));
+  v_counted boolean := false;
+  v_views int;
+begin
+  if p_post_id is null or v_key !~ '^[A-Za-z0-9:_-]{8,80}$' then
+    return jsonb_build_object('ok', false, 'error', '잘못된 요청입니다.');
+  end if;
+  if not public.is_public_experience(p_post_id) then
+    return jsonb_build_object('ok', false, 'error', '공개된 게시물만 집계됩니다.');
+  end if;
+
+  if exists (
+    select 1 from public.post_views
+    where post_id = p_post_id
+      and viewer_key = v_key
+      and viewed_at > now() - interval '24 hours'
+  ) then
+    select view_count into v_views from public.posts where id = p_post_id;
+    return jsonb_build_object('ok', true, 'counted', false, 'view_count', coalesce(v_views, 0));
+  end if;
+
+  insert into public.post_views (post_id, viewer_key)
+  values (p_post_id, v_key);
+
+  update public.posts
+  set view_count = view_count + 1
+  where id = p_post_id
+  returning view_count into v_views;
+  v_counted := true;
+
+  return jsonb_build_object('ok', true, 'counted', v_counted, 'view_count', coalesce(v_views, 0));
+exception
+  when unique_violation then
+    select view_count into v_views from public.posts where id = p_post_id;
+    return jsonb_build_object('ok', true, 'counted', false, 'view_count', coalesce(v_views, 0));
+end;
+$$;
+
+create or replace function public.toggle_public_like(p_post_id uuid, p_user_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  v_key text := btrim(coalesce(p_user_key, ''));
+  v_liked boolean;
+  v_count int;
+begin
+  if p_post_id is null or v_key !~ '^[A-Za-z0-9:_-]{8,80}$' then
+    return jsonb_build_object('ok', false, 'error', '잘못된 요청입니다.');
+  end if;
+  if not public.is_public_experience(p_post_id) then
+    return jsonb_build_object('ok', false, 'error', '공개된 게시물만 좋아요할 수 있습니다.');
+  end if;
+
+  delete from public.post_likes
+  where post_id = p_post_id and user_key = v_key;
+
+  if found then
+    v_liked := false;
+  else
+    insert into public.post_likes (user_key, post_id) values (v_key, p_post_id);
+    v_liked := true;
+  end if;
+
+  select count(*)::int into v_count from public.post_likes where post_id = p_post_id;
+  update public.posts set like_count = v_count where id = p_post_id;
+
+  return jsonb_build_object('ok', true, 'liked', v_liked, 'like_count', v_count);
+end;
+$$;
+
+revoke all on function public.record_public_view(uuid, text) from public;
+revoke all on function public.toggle_public_like(uuid, text) from public;
+revoke all on function public.is_public_experience(uuid) from public;
+grant execute on function public.record_public_view(uuid, text) to anon, authenticated;
+grant execute on function public.toggle_public_like(uuid, text) to anon, authenticated;
+grant execute on function public.is_public_experience(uuid) to anon, authenticated;

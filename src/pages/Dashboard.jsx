@@ -41,7 +41,7 @@ export function DashboardPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-8">
-      <p className="text-sm leading-[1.6] text-slate-600">집계는 LocalStorage에 저장된 실제 게시글·조회·좋아요·북마크 기준입니다. 임의 숫자가 아닙니다. 개인 북마크 목록은 공개하지 않습니다.</p>
+      <p className="text-sm leading-[1.6] text-slate-600">조회수와 좋아요는 데이터베이스에 누적된 공개 게시물 기준입니다. 북마크는 개인 브라우저에만 저장되며 공개하지 않습니다.</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold text-navy-950">운영현황 대시보드</h1>
         <Link to="/admin" className="text-sm text-accent-600">

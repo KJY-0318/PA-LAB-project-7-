@@ -4,7 +4,6 @@ import { isUuid, rowToPost } from "./postMapper";
 import { today } from "./format";
 import { requireAdminAccess } from "./authRepo";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
-import { viewCountFromLog } from "./engagementRepo";
 import { readJson, writeJson } from "./storage";
 
 const listeners = new Set();
@@ -29,7 +28,6 @@ function localStore() {
     .map((p) => {
       const n = normalizePost(p);
       if (!n || !isOperationalPost(n)) return null;
-      n.viewCount = Math.max(n.viewCount || 0, viewCountFromLog(n.id));
       return n;
     })
     .filter(Boolean);
@@ -192,11 +190,3 @@ export async function addRemoteReport({ postId, type, body }) {
   if (error) throw new Error(error.message);
 }
 
-export function setPostViewCount(postId, viewCount) {
-  const cur = localStore();
-  writeJson(KEYS.store, {
-    ...cur,
-    posts: cur.posts.map((p) => (p.id === postId ? { ...p, viewCount: Math.max(0, viewCount) } : p)),
-  });
-  emit();
-}

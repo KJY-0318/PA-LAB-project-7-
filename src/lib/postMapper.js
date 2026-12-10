@@ -31,6 +31,7 @@ export function rowToPost(row) {
     adviceToJuniors: row.advice_to_juniors,
     submitterCode: row.submitter_code,
     viewCount: row.view_count,
+    likeCount: row.like_count,
     isVirtual: row.is_virtual,
     dataSource: row.data_source,
   });

@@ -25,7 +25,7 @@ function applyFilters(posts, f) {
   });
 }
 
-function sortPosts(posts, sort, likesOf) {
+function sortPosts(posts, sort, likesOf, viewsOf) {
   const copy = [...posts];
   copy.sort((a, b) => {
     if (sort === "oldest") {
@@ -33,7 +33,7 @@ function sortPosts(posts, sort, likesOf) {
       return a.createdAt < b.createdAt ? -1 : 1;
     }
     if (sort === "views") {
-      const d = (b.viewCount || 0) - (a.viewCount || 0);
+      const d = viewsOf(b) - viewsOf(a);
       if (d !== 0) return d;
       return a.createdAt < b.createdAt ? 1 : -1;
     }
@@ -48,7 +48,7 @@ function sortPosts(posts, sort, likesOf) {
 }
 
 export function HomePage() {
-  const { store, likesOf } = useApp();
+  const { store, likesOf, viewsOf } = useApp();
   const [params, setParams] = useSearchParams();
   const [qDraft, setQDraft] = useState(params.get("q") ?? "");
 
@@ -79,8 +79,8 @@ export function HomePage() {
 
   const publicPosts = useMemo(() => store.posts.filter(isPublicPost), [store.posts]);
   const results = useMemo(
-    () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf),
-    [publicPosts, filters.query, filters.tab, filters.careerField, filters.subtype, filters.year, filters.tag, filters.sort, likesOf]
+    () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf, viewsOf),
+    [publicPosts, filters.query, filters.tab, filters.careerField, filters.subtype, filters.year, filters.tag, filters.sort, likesOf, viewsOf]
   );
   const dirty = JSON.stringify({ ...filters, sort: "latest" }) !== JSON.stringify({ query: "", tab: "전체", careerField: "", subtype: "", year: "", tag: "", sort: "latest" });
 

@@ -1,28 +1,20 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { isPublicPost } from "./domain/post";
 import { getSession, initAuth, isAdminSession, requireAdminAccess, signOut as authSignOut, subscribeAuth } from "./lib/authRepo";
+import { listPublicLikesRemote, recordPublicViewRemote, togglePublicLikeRemote } from "./lib/engagementApi";
 import {
-  bookmarkCount,
   getViewerId,
   hasBookmarked,
   hasLiked,
-  likeCount,
   loadEngagement,
-  recordPublicView,
+  replaceLocalLikes,
+  setLocalLiked,
   subscribeEngagement,
   toggleBookmark as repoToggleBookmark,
-  toggleLike as repoToggleLike,
   userBookmarks,
 } from "./lib/engagementRepo";
-import {
-  addRemoteReport,
-  loadStore,
-  lookupSubmission,
-  setPostViewCount,
-  submitExperience,
-  subscribeStore,
-  updateReview,
-} from "./lib/postRepo";
+import { isUuid } from "./lib/postMapper";
+import { addRemoteReport, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReview } from "./lib/postRepo";
 
 const Ctx = createContext(null);
 
@@ -35,6 +27,27 @@ export function StoreProvider({ children }) {
   async function refresh(admin = session?.role === "admin") {
     const next = await loadStore({ admin });
     setStore(next);
+    try {
+      const ids = await listPublicLikesRemote(getViewerId());
+      replaceLocalLikes(getViewerId(), ids);
+    } catch {
+      /* RPC 미적용 시 로컬 상태 유지 */
+    }
+  }
+
+  function patchPostStats(postId, stats) {
+    setStore((cur) => ({
+      ...cur,
+      posts: cur.posts.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              viewCount: stats.viewCount ?? p.viewCount,
+              likeCount: stats.likeCount ?? p.likeCount,
+            }
+          : p
+      ),
+    }));
   }
 
   useEffect(() => {
@@ -54,8 +67,11 @@ export function StoreProvider({ children }) {
 
   const value = useMemo(() => {
     const viewerId = getViewerId();
-    const likesOf = (postId) => likeCount(postId, engagement);
-    const viewsOf = (post) => Math.max(post.viewCount || 0, engagement.views.filter((v) => v.postId === post.id).length);
+    const likesOf = (postId) => {
+      const post = store.posts.find((p) => p.id === postId);
+      return post?.likeCount || 0;
+    };
+    const viewsOf = (post) => post?.viewCount || 0;
 
     return {
       store,
@@ -72,23 +88,27 @@ export function StoreProvider({ children }) {
       },
       likesOf,
       viewsOf,
-      bookmarksOf: (postId) => bookmarkCount(postId, engagement),
+      bookmarksOf: () => 0,
       liked: (postId) => hasLiked(viewerId, postId, engagement),
       bookmarked: (postId) => hasBookmarked(viewerId, postId, engagement),
       myBookmarkIds: userBookmarks(viewerId, engagement).map((x) => x.postId),
       refresh,
-      recordView(post, { adminReview = false } = {}) {
-        const result = recordPublicView({
-          postId: post.id,
-          viewerId,
-          isPublic: isPublicPost(post),
-          isAdminReview: adminReview,
-        });
-        if (result.counted) setPostViewCount(post.id, result.views);
-        return result;
+      async recordView(post, { adminReview = false } = {}) {
+        if (adminReview || !isPublicPost(post) || !isUuid(post.id)) return { counted: false };
+        try {
+          const result = await recordPublicViewRemote(post.id, viewerId);
+          patchPostStats(post.id, { viewCount: result.view_count });
+          return result;
+        } catch {
+          return { counted: false };
+        }
       },
-      toggleLike(postId) {
-        return repoToggleLike(viewerId, postId);
+      async toggleLike(postId) {
+        if (!isUuid(postId)) return { ok: false, liked: false, count: 0 };
+        const result = await togglePublicLikeRemote(postId, viewerId);
+        setLocalLiked(viewerId, postId, result.liked);
+        patchPostStats(postId, { likeCount: result.like_count });
+        return { ok: true, liked: result.liked, count: result.like_count };
       },
       toggleBookmark(postId) {
         return repoToggleBookmark(viewerId, postId);
