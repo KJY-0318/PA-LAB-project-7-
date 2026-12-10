@@ -2,23 +2,16 @@
 
 가천대학교 행정학과 P-실무프로젝트 프로토타입입니다. 기존 LocalStorage 데이터·라우트·네이비 디자인을 유지하면서 경험 세부 유형, 조회수, 좋아요, 북마크, 마이페이지, 정렬, 운영현황을 추가했습니다.
 
-## 실행 (localhost)
+## 실행 (서버 없이)
+
+`site/index.html` 또는 `index.html.html`을 브라우저로 열면 됩니다. 개발 서버는 필요 없습니다.
+
+코드를 수정한 뒤에는 한 번 빌드해 `site` 폴더를 갱신합니다.
 
 ```bash
 npm install
-npm run dev
-```
-
-브라우저에서 http://localhost:5173 을 엽니다.
-
-배포용 빌드:
-
-```bash
 npm run build
-npm run preview
 ```
-
-이전 단일 파일 번들은 `archive/index.legacy.html`에 보관되어 있습니다. `index.html.html`을 직접 열면 예전 화면이 나오거나 깨질 수 있으니 **반드시 `npm run dev`**를 사용하세요.
 
 관리자 초대 코드: `GACHON-PA-ADMIN`  
 학교 이메일: `@gachon.ac.kr` 또는 `@gc.gachon.ac.kr`
