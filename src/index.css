@@ -52,6 +52,24 @@ h3 {
   word-break: keep-all;
 }
 
+header.bg-navy-950,
+section.bg-navy-900,
+section.bg-navy-950 {
+  color: #ffffff;
+}
+
+header.bg-navy-950 h1,
+header.bg-navy-950 h2,
+header.bg-navy-950 h3,
+section.bg-navy-900 h1,
+section.bg-navy-900 h2,
+section.bg-navy-900 h3,
+section.bg-navy-950 h1,
+section.bg-navy-950 h2,
+section.bg-navy-950 h3 {
+  color: #ffffff;
+}
+
 p,
 li,
 label,

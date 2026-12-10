@@ -1,14 +1,40 @@
 -- =============================================================================
--- 가천대학교 행정학과 경험정보 통합 플랫폼
--- Supabase SQL Editor에 이 파일 전체를 복사해 한 번에 실행하면 됩니다.
--- 실행 전: 새 프로젝트에서 1회만 실행하세요. 이미 만든 테이블이 있으면 오류가 납니다.
+-- 행정학과 경험정보 통합 플랫폼 — Supabase 스키마 (보안 강화본)
+-- SQL Editor에 이 파일 전체를 붙여 넣고 Run 하세요.
+--
+-- 이 스크립트는 같은 이름의 기존 테이블/함수를 삭제한 뒤 다시 만듭니다.
+-- 이미 한 번 실행했다면 테스트 데이터가 지워집니다. 운영 데이터가 있으면
+-- 실행하지 말고 백업 후 진행하세요.
 -- =============================================================================
 
--- 0) 확장
+begin;
+
 create extension if not exists "pgcrypto";
 
--- 1) 관리자 여부 확인 (RLS에서 사용)
-create table if not exists public.profiles (
+-- 0) 이전 객체 정리 (아직 실행한 적 없으면 그냥 넘어갑니다)
+drop view if exists public.public_posts cascade;
+drop function if exists public.submit_experience(jsonb) cascade;
+drop function if exists public.lookup_submission(text, text) cascade;
+drop function if exists public.public_author_label(text, text, text) cascade;
+drop function if exists public.posts_force_pending_on_insert() cascade;
+drop function if exists public.posts_guard_approval() cascade;
+drop function if exists public.protect_profile_role() cascade;
+drop function if exists public.handle_new_user() cascade;
+drop function if exists public.is_admin() cascade;
+drop table if exists public.submission_lookup_log cascade;
+drop table if exists public.post_bookmarks cascade;
+drop table if exists public.post_likes cascade;
+drop table if exists public.post_views cascade;
+drop table if exists public.reports cascade;
+drop table if exists public.review_history cascade;
+drop table if exists public.submission_lookups cascade;
+drop table if exists public.posts cascade;
+drop table if exists public.profiles cascade;
+
+revoke all on schema public from public;
+
+-- 1) 프로필 (역할 변경은 SQL Editor/서비스 롤만)
+create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text,
   display_name text not null default '',
@@ -24,14 +50,11 @@ security definer
 set search_path = public
 as $$
   select exists (
-    select 1
-    from public.profiles
-    where id = auth.uid()
-      and role = 'admin'
+    select 1 from public.profiles
+    where id = auth.uid() and role = 'admin'
   );
 $$;
 
--- 회원가입 시 프로필 자동 생성 (기본 역할: student)
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -43,7 +66,7 @@ begin
   values (
     new.id,
     new.email,
-    coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)),
+    coalesce(new.raw_user_meta_data->>'display_name', split_part(coalesce(new.email, ''), '@', 1)),
     'student'
   )
   on conflict (id) do nothing;
@@ -56,10 +79,28 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
--- 2) 게시글 (등록 양식 + 검색 필터 + 검토 상태)
+create or replace function public.protect_profile_role()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.role is distinct from old.role and auth.uid() is not null then
+    raise exception '관리자 권한은 콘솔에서만 지정할 수 있습니다.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_profile_role on public.profiles;
+create trigger protect_profile_role
+  before update on public.profiles
+  for each row execute procedure public.protect_profile_role();
+
+-- 2) 게시글
 create table public.posts (
   id uuid primary key default gen_random_uuid(),
-  -- 가상 시드 vs 실제 제출
   is_virtual boolean not null default false,
   data_source text not null default 'user' check (data_source in ('seed', 'user')),
 
@@ -88,7 +129,7 @@ create table public.posts (
   visibility text not null default '진로 분야 중심 공개' check (
     visibility in ('실명 공개', '진로 분야 중심 공개', '완전 익명')
   ),
-  consent text not null default '동의' check (consent in ('동의', '미동의')),
+  consent text not null default '미동의' check (consent in ('동의', '미동의')),
 
   review_status text not null default '검토대기' check (
     review_status in ('검토대기', '수정 요청', '승인', '반려', '비공개')
@@ -97,7 +138,6 @@ create table public.posts (
   reviewed_at date,
   reviewed_by uuid references public.profiles (id),
 
-  -- 로그인 제출자(선택). 비로그인 제출은 null
   submitted_by uuid references auth.users (id),
   owner_email text not null default '',
   submitter_code text not null unique,
@@ -135,7 +175,50 @@ create index posts_review_idx
 create index posts_tags_gin_idx
   on public.posts using gin (tags);
 
--- 3) 제출 조회용 비밀값 (접수번호 + 토큰 해시). 일반 SELECT로 노출하지 않음
+create or replace function public.posts_guard_write()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null or coalesce(auth.role(), '') in ('anon', 'authenticated') then
+      new.submitted_by := auth.uid();
+      new.review_status := '검토대기';
+      new.review_reason := '';
+      new.reviewed_at := null;
+      new.reviewed_by := null;
+      new.is_virtual := false;
+      new.data_source := 'user';
+      new.view_count := 0;
+      if new.consent is null then
+        new.consent := '미동의';
+      end if;
+    end if;
+  elsif tg_op = 'UPDATE' then
+    if new.review_status = '승인' and new.consent <> '동의' then
+      raise exception '공개동의가 없는 게시글은 승인할 수 없습니다.';
+    end if;
+    if not public.is_admin() then
+      new.submitted_by := old.submitted_by;
+      new.submitter_code := old.submitter_code;
+      new.is_virtual := old.is_virtual;
+      new.data_source := old.data_source;
+      new.review_status := old.review_status;
+    end if;
+  end if;
+  new.updated_at := (timezone('Asia/Seoul', now()))::date;
+  return new;
+end;
+$$;
+
+drop trigger if exists posts_guard_write on public.posts;
+create trigger posts_guard_write
+  before insert or update on public.posts
+  for each row execute procedure public.posts_guard_write();
+
+-- 3) 접수번호·토큰 해시 (직접 SELECT 금지)
 create table public.submission_lookups (
   post_id uuid primary key references public.posts (id) on delete cascade,
   submitter_code text not null unique,
@@ -143,7 +226,18 @@ create table public.submission_lookups (
   created_at timestamptz not null default now()
 );
 
--- 4) 검토 이력
+create table public.submission_lookup_log (
+  id bigint generated always as identity primary key,
+  submitter_code text,
+  client_addr inet,
+  success boolean not null default false,
+  attempted_at timestamptz not null default now()
+);
+
+create index submission_lookup_log_recent_idx
+  on public.submission_lookup_log (submitter_code, attempted_at desc);
+
+-- 4) 검토 이력·신고
 create table public.review_history (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts (id) on delete cascade,
@@ -153,7 +247,6 @@ create table public.review_history (
   acted_at date not null default (timezone('Asia/Seoul', now()))::date
 );
 
--- 5) 오류·신고
 create table public.reports (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts (id) on delete cascade,
@@ -163,16 +256,14 @@ create table public.reports (
   created_at timestamptz not null default now()
 );
 
--- 6) 조회·좋아요·북마크 (현재는 브라우저 저장. 이후 연동용)
+-- 5) 좋아요·북마크 테이블은 남겨 두되, 클라이언트 접근은 막습니다.
+--    비로그인 식별이 안전하지 않아 앱은 당분간 LocalStorage를 사용합니다.
 create table public.post_views (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts (id) on delete cascade,
   viewer_key text not null,
   viewed_at timestamptz not null default now()
 );
-
-create unique index post_views_once_per_day_idx
-  on public.post_views (post_id, viewer_key, ((viewed_at at time zone 'Asia/Seoul')::date));
 
 create table public.post_likes (
   user_key text not null,
@@ -188,149 +279,200 @@ create table public.post_bookmarks (
   primary key (user_key, post_id)
 );
 
--- 7) 비관리자 INSERT 시 검토대기·실제데이터로 고정
-create or replace function public.posts_force_pending_on_insert()
-returns trigger
-language plpgsql
-as $$
-begin
-  -- 웹(anon/로그인한 비관리자)에서 넣을 때만 강제. SQL Editor(postgres) 시드 INSERT는 그대로 둠.
-  if coalesce(auth.role(), '') in ('anon', 'authenticated') and not public.is_admin() then
-    new.review_status := '검토대기';
-    new.review_reason := '';
-    new.reviewed_at := null;
-    new.reviewed_by := null;
-    new.is_virtual := false;
-    new.data_source := 'user';
-    new.view_count := 0;
-    if new.submitter_code is null or new.submitter_code = '' then
-      new.submitter_code := 'GC-' || upper(replace(new.id::text, '-', ''));
-    end if;
-  end if;
-  new.updated_at := (timezone('Asia/Seoul', now()))::date;
-  return new;
-end;
-$$;
-
-drop trigger if exists posts_force_pending_on_insert on public.posts;
-create trigger posts_force_pending_on_insert
-  before insert on public.posts
-  for each row execute procedure public.posts_force_pending_on_insert();
-
--- 승인 규칙: 공개동의 없는 글은 승인 불가 (현재 관리자 화면과 동일)
-create or replace function public.posts_guard_approval()
-returns trigger
-language plpgsql
-as $$
-begin
-  if new.review_status = '승인' and new.consent <> '동의' then
-    raise exception '공개동의가 없는 게시글은 승인할 수 없습니다.';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists posts_guard_approval on public.posts;
-create trigger posts_guard_approval
-  before update of review_status on public.posts
-  for each row execute procedure public.posts_guard_approval();
-
--- 8) 공개 목록용 뷰 (토큰 해시·이메일 제외)
-create or replace view public.public_posts
-with (security_invoker = true) as
-select
-  id,
-  is_virtual,
-  data_source,
-  title,
-  experience_type,
-  career_field,
-  experience_subtype,
-  campus_experience_kind,
-  related_courses,
-  preparation_period,
-  short_tip,
-  content,
-  preparation_process,
-  difficulties,
-  advice_to_juniors,
-  tags,
-  ai_summary,
-  author_name,
-  visibility,
-  consent,
-  review_status,
-  view_count,
-  created_at,
-  updated_at
-from public.posts
-where consent = '동의'
-  and review_status = '승인';
-
--- 9) 제출 조회 RPC (접수번호 + SHA-256 토큰 해시)
-create or replace function public.lookup_submission(p_code text, p_token_hash text)
-returns table (
-  id uuid,
-  title text,
-  experience_type text,
-  career_field text,
-  experience_subtype text,
-  consent text,
-  review_status text,
-  review_reason text,
-  submitter_code text,
-  created_at date,
-  is_virtual boolean,
-  data_source text
-)
+-- 6) 공개 표시 이름 (실명 공개가 아니면 실제 이름 숨김)
+create or replace function public.public_author_label(p_visibility text, p_author_name text, p_career_field text)
+returns text
 language sql
+immutable
+set search_path = public
+as $$
+  select case p_visibility
+    when '실명 공개' then coalesce(nullif(p_author_name, ''), '익명')
+    when '진로 분야 중심 공개' then coalesce(p_career_field, '관련') || ' 분야 선배'
+    else '익명'
+  end;
+$$;
+
+create or replace view public.public_posts as
+select
+  p.id,
+  p.is_virtual,
+  p.data_source,
+  p.title,
+  p.experience_type,
+  p.career_field,
+  p.experience_subtype,
+  p.campus_experience_kind,
+  p.related_courses,
+  p.preparation_period,
+  p.short_tip,
+  p.content,
+  p.preparation_process,
+  p.difficulties,
+  p.advice_to_juniors,
+  p.tags,
+  p.ai_summary,
+  public.public_author_label(p.visibility, p.author_name, p.career_field) as author_name,
+  p.visibility,
+  p.consent,
+  p.review_status,
+  p.view_count,
+  p.created_at,
+  p.updated_at
+from public.posts p
+where p.consent = '동의'
+  and p.review_status = '승인';
+
+-- 7) 비로그인 등록 RPC (게시글 + 토큰을 한 트랜잭션으로)
+create or replace function public.submit_experience(p_payload jsonb)
+returns jsonb
+language plpgsql
 security definer
 set search_path = public
 as $$
-  select
-    p.id,
-    p.title,
-    p.experience_type,
-    p.career_field,
-    p.experience_subtype,
-    p.consent,
-    p.review_status,
-    p.review_reason,
-    p.submitter_code,
-    p.created_at,
-    p.is_virtual,
-    p.data_source
-  from public.posts p
-  join public.submission_lookups s on s.post_id = p.id
-  where s.submitter_code = trim(p_code)
-    and s.token_hash = lower(trim(p_token_hash));
+declare
+  v_id uuid := gen_random_uuid();
+  v_code text;
+  v_token text := encode(gen_random_bytes(32), 'hex');
+  v_hash text := encode(digest(convert_to(v_token, 'UTF8'), 'sha256'), 'hex');
+  v_consent text := coalesce(p_payload->>'consent', '미동의');
+  v_type text := coalesce(p_payload->>'experience_type', '합격수기');
+  v_subtype text := coalesce(p_payload->>'experience_subtype', '기타');
+begin
+  if coalesce(p_payload->>'title', '') = '' or coalesce(p_payload->>'content', '') = '' then
+    raise exception '제목과 본문을 입력해 주세요.';
+  end if;
+  if v_consent not in ('동의', '미동의') then
+    v_consent := '미동의';
+  end if;
+
+  v_code := 'GC-' || upper(replace(v_id::text, '-', ''));
+
+  insert into public.posts (
+    id, is_virtual, data_source, title, experience_type, career_field, experience_subtype,
+    campus_experience_kind, preparation_period, short_tip, content, preparation_process,
+    difficulties, advice_to_juniors, tags, ai_summary, summary_source, author_name,
+    visibility, consent, review_status, submitted_by, owner_email, submitter_code
+  ) values (
+    v_id,
+    false,
+    'user',
+    left(p_payload->>'title', 200),
+    v_type,
+    coalesce(p_payload->>'career_field', '기타'),
+    v_subtype,
+    case when v_type = '학교생활경험' then v_subtype else '' end,
+    coalesce(p_payload->>'preparation_period', '해당 없음'),
+    coalesce(p_payload->>'short_tip', ''),
+    p_payload->>'content',
+    coalesce(p_payload->>'preparation_process', ''),
+    coalesce(p_payload->>'difficulties', ''),
+    coalesce(p_payload->>'advice_to_juniors', ''),
+    coalesce(array(select jsonb_array_elements_text(p_payload->'tags')), '{}'),
+    coalesce(array(select jsonb_array_elements_text(p_payload->'ai_summary')), '{}'),
+    'rule-based',
+    coalesce(nullif(p_payload->>'author_name', ''), '익명'),
+    coalesce(p_payload->>'visibility', '진로 분야 중심 공개'),
+    v_consent,
+    '검토대기',
+    auth.uid(),
+    '',
+    v_code
+  );
+
+  insert into public.submission_lookups (post_id, submitter_code, token_hash)
+  values (v_id, v_code, v_hash);
+
+  return jsonb_build_object(
+    'id', v_id,
+    'submitter_code', v_code,
+    'lookup_token', v_token,
+    'review_status', '검토대기'
+  );
+end;
 $$;
 
--- 10) RLS
+-- 8) 제출 조회 RPC (접수번호 + 원문 토큰, 해시 비교, 시도 횟수 제한)
+create or replace function public.lookup_submission(p_code text, p_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_code text := trim(p_code);
+  v_hash text := encode(digest(convert_to(trim(p_token), 'UTF8'), 'sha256'), 'hex');
+  v_ip inet := inet_client_addr();
+  v_count int;
+  v_row public.posts%rowtype;
+begin
+  if v_code = '' or coalesce(trim(p_token), '') = '' then
+    raise exception '접수번호와 확인 토큰을 모두 입력해 주세요.';
+  end if;
+
+  select count(*) into v_count
+  from public.submission_lookup_log
+  where attempted_at > now() - interval '15 minutes'
+    and (
+      submitter_code = v_code
+      or (v_ip is not null and client_addr = v_ip)
+    );
+
+  if v_count >= 20 then
+    raise exception '조회 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+  end if;
+
+  select p.* into v_row
+  from public.posts p
+  join public.submission_lookups s on s.post_id = p.id
+  where s.submitter_code = v_code
+    and s.token_hash = v_hash;
+
+  insert into public.submission_lookup_log (submitter_code, client_addr, success)
+  values (v_code, v_ip, found);
+
+  if not found then
+    raise exception '일치하는 제출 내역이 없습니다.';
+  end if;
+
+  return jsonb_build_object(
+    'id', v_row.id,
+    'title', v_row.title,
+    'experience_type', v_row.experience_type,
+    'career_field', v_row.career_field,
+    'experience_subtype', v_row.experience_subtype,
+    'consent', v_row.consent,
+    'review_status', v_row.review_status,
+    'review_reason', v_row.review_reason,
+    'submitter_code', v_row.submitter_code,
+    'created_at', v_row.created_at,
+    'is_virtual', v_row.is_virtual,
+    'data_source', v_row.data_source
+  );
+end;
+$$;
+
+-- 9) RLS
 alter table public.profiles enable row level security;
 alter table public.posts enable row level security;
 alter table public.submission_lookups enable row level security;
+alter table public.submission_lookup_log enable row level security;
 alter table public.review_history enable row level security;
 alter table public.reports enable row level security;
 alter table public.post_views enable row level security;
 alter table public.post_likes enable row level security;
 alter table public.post_bookmarks enable row level security;
 
--- profiles
-create policy profiles_select_own_or_admin
+create policy profiles_select_own
   on public.profiles for select
   using (id = auth.uid() or public.is_admin());
 
-create policy profiles_update_own
+create policy profiles_update_own_profile
   on public.profiles for update
   using (id = auth.uid())
-  with check (id = auth.uid() and role = (select p.role from public.profiles p where p.id = auth.uid()));
+  with check (id = auth.uid());
 
--- posts: 일반 방문자는 공개동의+승인만
-create policy posts_select_public
-  on public.posts for select
-  using (consent = '동의' and review_status = '승인');
-
+-- posts: 테이블 직접 SELECT는 본인 글 또는 관리자만. 공개 목록은 public_posts 뷰.
 create policy posts_select_owner
   on public.posts for select
   using (submitted_by is not null and submitted_by = auth.uid());
@@ -338,14 +480,6 @@ create policy posts_select_owner
 create policy posts_select_admin
   on public.posts for select
   using (public.is_admin());
-
-create policy posts_insert_anyone
-  on public.posts for insert
-  with check (
-    review_status = '검토대기'
-    and is_virtual = false
-    and data_source = 'user'
-  );
 
 create policy posts_update_admin
   on public.posts for update
@@ -356,128 +490,62 @@ create policy posts_delete_admin
   on public.posts for delete
   using (public.is_admin());
 
--- 조회 비밀값: 직접 조회 금지. 삽입은 본인 글 또는 방금 만든 글
-create policy lookups_insert_with_post
-  on public.submission_lookups for insert
-  with check (
-    exists (
-      select 1 from public.posts p
-      where p.id = post_id
-        and (
-          public.is_admin()
-          or p.submitted_by = auth.uid()
-          or p.review_status = '검토대기'
-        )
-    )
-  );
-
-create policy lookups_select_admin
-  on public.submission_lookups for select
-  using (public.is_admin());
-
--- 검토 이력
-create policy review_history_select_admin
-  on public.review_history for select
-  using (public.is_admin());
-
-create policy review_history_insert_admin
-  on public.review_history for insert
+create policy lookups_admin_only
+  on public.submission_lookups for all
+  using (public.is_admin())
   with check (public.is_admin());
 
--- 신고: 누구나 작성, 관리자만 목록
+create policy review_history_admin
+  on public.review_history for all
+  using (public.is_admin())
+  with check (public.is_admin());
+
 create policy reports_insert_anyone
   on public.reports for insert
   with check (true);
 
-create policy reports_select_admin
+create policy reports_admin_read
   on public.reports for select
   using (public.is_admin());
 
-create policy reports_update_admin
+create policy reports_admin_update
   on public.reports for update
   using (public.is_admin());
 
--- 참여 지표: 공개글에 한해 기록
-create policy views_insert_public_post
-  on public.post_views for insert
-  with check (
-    exists (
-      select 1 from public.posts p
-      where p.id = post_id and p.consent = '동의' and p.review_status = '승인'
-    )
-  );
+-- 좋아요/북마크/조회 로그: 정책 없음 = 클라이언트 접근 거부 (LocalStorage 유지)
 
-create policy views_select_admin
-  on public.post_views for select
-  using (public.is_admin());
-
-create policy likes_select_public_count
-  on public.post_likes for select
-  using (true);
-
-create policy likes_write_own_key
-  on public.post_likes for all
-  using (true)
-  with check (
-    exists (
-      select 1 from public.posts p
-      where p.id = post_id and p.consent = '동의' and p.review_status = '승인'
-    )
-  );
-
-create policy bookmarks_select_own_or_admin
-  on public.post_bookmarks for select
-  using (true);
-
-create policy bookmarks_write
-  on public.post_bookmarks for all
-  using (true)
-  with check (
-    exists (
-      select 1 from public.posts p
-      where p.id = post_id and p.consent = '동의' and p.review_status = '승인'
-    )
-  );
-
--- 11) 권한
+-- 10) 권한
 grant usage on schema public to anon, authenticated;
 
+revoke all on public.posts from public, anon, authenticated;
+revoke all on public.submission_lookups from public, anon, authenticated;
+revoke all on public.submission_lookup_log from public, anon, authenticated;
+revoke all on public.review_history from public, anon, authenticated;
+revoke all on public.reports from public, anon, authenticated;
+revoke all on public.post_views from public, anon, authenticated;
+revoke all on public.post_likes from public, anon, authenticated;
+revoke all on public.post_bookmarks from public, anon, authenticated;
+revoke all on public.profiles from public, anon, authenticated;
+
 grant select on public.public_posts to anon, authenticated;
-
-revoke all on public.posts from anon, authenticated;
-grant insert on public.posts to anon, authenticated;
-grant update, delete on public.posts to authenticated;
--- 방문자는 접수번호·이메일을 볼 수 없음. 로그인한 관리자는 전체 컬럼.
-grant select (
-  id, is_virtual, data_source, title, experience_type, career_field,
-  experience_subtype, campus_experience_kind, related_courses,
-  preparation_period, short_tip, content, preparation_process,
-  difficulties, advice_to_juniors, job_detail, tags, ai_summary,
-  summary_source, author_name, visibility, consent, review_status,
-  review_reason, view_count, created_at, updated_at
-) on public.posts to anon;
-grant select on public.posts to authenticated;
-
-grant insert on public.submission_lookups to anon, authenticated;
-grant select on public.submission_lookups to authenticated;
-
-grant select, insert on public.review_history to authenticated;
+grant select, update, delete on public.posts to authenticated;
+grant select, insert, update, delete on public.review_history to authenticated;
 grant insert on public.reports to anon, authenticated;
 grant select, update on public.reports to authenticated;
+grant select, update on public.profiles to authenticated;
+grant select on public.submission_lookups to authenticated;
 
-grant insert on public.post_views to anon, authenticated;
-grant select on public.post_views to authenticated;
-grant select, insert, delete on public.post_likes to anon, authenticated;
-grant select, insert, delete on public.post_bookmarks to anon, authenticated;
+revoke all on function public.is_admin() from public;
+revoke all on function public.submit_experience(jsonb) from public;
+revoke all on function public.lookup_submission(text, text) from public;
+revoke all on function public.public_author_label(text, text, text) from public;
 
-grant select on public.profiles to authenticated;
-grant update on public.profiles to authenticated;
-
-grant execute on function public.lookup_submission(text, text) to anon, authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.submit_experience(jsonb) to anon, authenticated;
+grant execute on function public.lookup_submission(text, text) to anon, authenticated;
+grant execute on function public.public_author_label(text, text, text) to anon, authenticated;
 
--- 12) 가상 데이터와 실제 데이터를 구분하는 시드 1건 예시
---    나머지 가상 글은 웹 연동 후 관리자가 넣거나, 다음 단계에서 일괄 INSERT 하면 됩니다.
+-- 11) 가상 시드 1건 (data_source = seed, is_virtual = true)
 insert into public.posts (
   is_virtual, data_source, title, experience_type, career_field, experience_subtype,
   preparation_period, short_tip, content, author_name, visibility, consent, review_status,
@@ -507,3 +575,5 @@ insert into public.posts (
   '2026-11-20',
   '2026-11-22'
 );
+
+commit;

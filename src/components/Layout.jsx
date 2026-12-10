@@ -15,8 +15,8 @@ export function Layout() {
       <header className="bg-navy-950 text-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[13px] tracking-wide text-slate-200">가천대학교 행정학과</p>
-            <Link to="/" className="mt-0.5 block text-lg font-semibold leading-snug">
+            <p className="text-[13px] tracking-wide text-white">가천대학교 행정학과</p>
+            <Link to="/" className="mt-0.5 block text-lg font-semibold leading-snug text-white">
               행정학과 경험정보 통합 플랫폼
             </Link>
           </div>
