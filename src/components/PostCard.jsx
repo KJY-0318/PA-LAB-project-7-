@@ -7,25 +7,25 @@ export function PostCard({ post }) {
   const location = useLocation();
   const app = useApp();
   return (
-    <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-accent-500 hover:shadow-md">
+    <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-accent-500 hover:shadow-md">
       <Link to={`/posts/${post.id}`} state={{ fromSearch: location.search }} className="flex flex-1 flex-col">
         <div className="flex flex-wrap gap-2">
-          <span className="rounded bg-navy-900 px-2 py-0.5 text-xs font-medium text-white">{post.experienceType}</span>
-          <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-medium text-accent-600">{post.experienceSubtype}</span>
+          <span className="rounded bg-navy-900 px-2 py-0.5 text-[13px] font-medium text-white">{post.experienceType}</span>
+          <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.experienceSubtype}</span>
         </div>
-        <h2 className="mt-3 line-clamp-2 text-base font-semibold text-navy-900">{post.title}</h2>
-        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">{post.shortTip}</p>
-        <div className="mt-4 flex flex-wrap gap-1.5">
+        <h2 className="mt-4 line-clamp-2 text-lg font-semibold leading-snug text-navy-900">{post.title}</h2>
+        <p className="mt-3 line-clamp-3 text-base leading-[1.65] text-slate-700">{post.shortTip}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
           {post.tags.slice(0, 4).map((t) => (
-            <span key={t} className="text-xs text-slate-500">
+            <span key={t} className="text-[13px] text-slate-600">
               #{t}
             </span>
           ))}
         </div>
-        <dl className="mt-auto grid grid-cols-2 gap-x-3 gap-y-1 pt-4 text-xs text-slate-500">
+        <dl className="mt-auto grid grid-cols-2 gap-x-3 gap-y-1.5 pt-5 text-[13px] leading-snug text-slate-600 sm:text-sm">
           <div>
             <dt className="inline">작성자 </dt>
-            <dd className="inline font-medium text-slate-700">{displayAuthor(post)}</dd>
+            <dd className="inline font-medium text-slate-800">{displayAuthor(post)}</dd>
           </div>
           <div>
             <dt className="inline">작성일 </dt>
@@ -37,7 +37,7 @@ export function PostCard({ post }) {
           </div>
         </dl>
       </Link>
-      <div className="mt-3 border-t border-slate-100 pt-3">
+      <div className="mt-4 border-t border-slate-100 pt-4">
         <EngagementBar
           compact
           views={app.viewsOf(post)}

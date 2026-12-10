@@ -7,7 +7,7 @@ import { useApp } from "../store";
 function Stat({ label, value }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-xs text-slate-500">{label}</p>
+      <p className="text-sm text-slate-600">{label}</p>
       <p className="mt-1 text-2xl font-semibold text-navy-900">{value}</p>
     </div>
   );
@@ -41,7 +41,7 @@ export function DashboardPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-8">
-      <p className="text-xs text-slate-500">집계는 LocalStorage에 저장된 실제 게시글·조회·좋아요·북마크 기준입니다. 임의 숫자가 아닙니다. 개인 북마크 목록은 공개하지 않습니다.</p>
+      <p className="text-sm leading-[1.6] text-slate-600">집계는 LocalStorage에 저장된 실제 게시글·조회·좋아요·북마크 기준입니다. 임의 숫자가 아닙니다. 개인 북마크 목록은 공개하지 않습니다.</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold text-navy-950">운영현황 대시보드</h1>
         <Link to="/admin" className="text-sm text-accent-600">
@@ -56,23 +56,23 @@ export function DashboardPage() {
         <Stat label="전체 북마크 수" value={totalBookmarks} />
         <Stat label="미처리 신고" value={store.reports.filter((r) => r.status === "미처리").length} />
       </div>
-      <h2 className="mt-8 text-lg font-semibold text-navy-900">검토상태별 건수</h2>
+      <h2 className="mt-8 text-xl font-semibold text-navy-900">검토상태별 건수</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {REVIEW_STATUSES.map((s) => (
           <Stat key={s} label={s} value={byStatus[s]} />
         ))}
       </div>
-      <h2 className="mt-8 text-lg font-semibold text-navy-900">경험유형별 이용 현황</h2>
+      <h2 className="mt-8 text-xl font-semibold text-navy-900">경험유형별 이용 현황</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {EXPERIENCE_TYPES.map((t) => (
           <Stat key={t} label={`${t} (공개 ${typeUsage[t].count} · 조회 ${typeUsage[t].views} · 좋아요 ${typeUsage[t].likes})`} value={typeUsage[t].count} />
         ))}
       </div>
-      <h2 className="mt-8 text-lg font-semibold text-navy-900">진로 분야별 조회수</h2>
+      <h2 className="mt-8 text-xl font-semibold text-navy-900">진로 분야별 조회수</h2>
       <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-white p-4">
         {CAREER_FIELDS.map((d) => (
           <div key={d}>
-            <div className="mb-1 flex justify-between text-sm">
+            <div className="mb-1 flex justify-between text-[15px]">
               <span>{d}</span>
               <span>{careerViews[d]}</span>
             </div>
@@ -82,37 +82,37 @@ export function DashboardPage() {
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs text-slate-500">참고: 분야별 게시글 수 {[CAREER_FIELDS.map((c) => `${c} ${byCareer[c]}`).join(", ")]}</p>
+      <p className="mt-2 text-sm leading-[1.6] text-slate-600">참고: 분야별 게시글 수 {[CAREER_FIELDS.map((c) => `${c} ${byCareer[c]}`).join(", ")]}</p>
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <div>
-          <h2 className="text-lg font-semibold text-navy-900">조회수가 높은 게시글 TOP 5</h2>
-          <ul className="mt-3 space-y-2 text-sm">
+          <h2 className="text-xl font-semibold text-navy-900">조회수가 높은 게시글 TOP 5</h2>
+          <ul className="mt-3 space-y-2 text-[15px] leading-snug">
             {topViews.map((d) => (
               <li key={d.id}>
                 <Link to={`/admin/posts/${d.id}`} className="text-navy-900 hover:underline">
                   {d.title}
                 </Link>
-                <span className="text-slate-500"> · 조회 {viewsOf(d)}</span>
+                <span className="text-slate-600"> · 조회 {viewsOf(d)}</span>
               </li>
             ))}
           </ul>
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-navy-900">좋아요가 많은 게시글 TOP 5</h2>
-          <ul className="mt-3 space-y-2 text-sm">
+          <h2 className="text-xl font-semibold text-navy-900">좋아요가 많은 게시글 TOP 5</h2>
+          <ul className="mt-3 space-y-2 text-[15px] leading-snug">
             {topLikes.map((d) => (
               <li key={d.id}>
                 <Link to={`/admin/posts/${d.id}`} className="text-navy-900 hover:underline">
                   {d.title}
                 </Link>
-                <span className="text-slate-500"> · 좋아요 {likesOf(d.id)}</span>
+                <span className="text-slate-600"> · 좋아요 {likesOf(d.id)}</span>
               </li>
             ))}
           </ul>
         </div>
       </div>
-      <h2 className="mt-8 text-lg font-semibold text-navy-900">최근 등록</h2>
-      <ul className="mt-3 space-y-2 text-sm">
+      <h2 className="mt-8 text-xl font-semibold text-navy-900">최근 등록</h2>
+      <ul className="mt-3 space-y-2 text-[15px] leading-snug">
         {[...posts]
           .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
           .slice(0, 5)
@@ -121,7 +121,7 @@ export function DashboardPage() {
               <Link to={`/admin/posts/${d.id}`} className="text-navy-900 hover:underline">
                 {d.title}
               </Link>
-              <span className="text-slate-500"> · {formatDate(d.createdAt)}</span>
+              <span className="text-slate-600"> · {formatDate(d.createdAt)}</span>
             </li>
           ))}
       </ul>

@@ -10,7 +10,7 @@ export function EngagementBar({
   compact = false,
 }) {
   return (
-    <div className={`flex items-center gap-3 text-xs ${compact ? "text-slate-500" : "text-slate-600"}`}>
+    <div className={`flex items-center gap-3 text-[13px] ${compact ? "text-slate-600" : "text-slate-700"}`}>
       <span className="inline-flex items-center gap-1" title="조회수">
         <EyeIcon />
         <span>{views}</span>

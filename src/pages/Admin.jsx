@@ -15,10 +15,10 @@ export function AdminPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-8">
-      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">학생용 메인에는 공개동의+승인 글만 보입니다. 여기서 검토해도 조회수는 오르지 않습니다.</p>
+      <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm leading-[1.6] text-slate-600">학생용 메인에는 공개동의+승인 글만 보입니다. 여기서 검토해도 조회수는 오르지 않습니다.</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold text-navy-950">관리자 검토</h1>
-        <Link to="/admin/dashboard" className="rounded-lg bg-navy-900 px-4 py-2 text-sm font-medium text-white">
+        <Link to="/admin/dashboard" className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white">
           운영현황 대시보드
         </Link>
       </div>
@@ -28,7 +28,7 @@ export function AdminPage() {
             key={s}
             type="button"
             onClick={() => setStatus(s)}
-            className={`rounded-full px-3 py-1.5 text-sm ${status === s ? "bg-navy-900 text-white" : "bg-white ring-1 ring-slate-200"}`}
+            className={`rounded-full px-3 py-1.5 text-[15px] ${status === s ? "bg-navy-900 text-white" : "bg-white ring-1 ring-slate-200"}`}
           >
             {s}
           </button>
@@ -38,10 +38,10 @@ export function AdminPage() {
       <ul className="mt-4 space-y-2">
         {posts.map((p) => (
           <li key={p.id} className="rounded-xl border border-slate-200 bg-white p-4">
-            <Link to={`/admin/posts/${p.id}`} className="font-medium text-navy-900 hover:underline">
+            <Link to={`/admin/posts/${p.id}`} className="text-lg font-semibold leading-snug text-navy-900 hover:underline">
               {p.title}
             </Link>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-2 text-sm leading-snug text-slate-600">
               {p.reviewStatus} · {p.experienceType} · {p.experienceSubtype} · {formatDate(p.createdAt)} · 조회 {p.viewCount || 0}
             </p>
           </li>

@@ -2,7 +2,7 @@ import { NavLink, Outlet, Link, useNavigate } from "react-router-dom";
 import { useApp } from "../store";
 
 const navClass = ({ isActive }) =>
-  `rounded-md px-3 py-2 text-sm font-medium transition ${
+  `rounded-md px-3 py-2 text-[15px] font-medium leading-snug transition sm:text-base ${
     isActive ? "bg-white/15 text-white" : "text-slate-100 hover:bg-white/10 hover:text-white"
   }`;
 
@@ -15,8 +15,8 @@ export function Layout() {
       <header className="bg-navy-950 text-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs tracking-wide text-slate-300">가천대학교 행정학과</p>
-            <Link to="/" className="mt-0.5 block text-lg font-semibold">
+            <p className="text-[13px] tracking-wide text-slate-200">가천대학교 행정학과</p>
+            <Link to="/" className="mt-0.5 block text-lg font-semibold leading-snug">
               행정학과 경험정보 통합 플랫폼
             </Link>
           </div>
@@ -38,10 +38,10 @@ export function Layout() {
                 <NavLink to="/admin" className={navClass}>
                   관리자 페이지
                 </NavLink>
-                <span className="px-2 text-xs text-slate-300">{session.displayName} · 관리자</span>
+                <span className="px-2 text-[13px] text-slate-200">{session.displayName} · 관리자</span>
                 <button
                   type="button"
-                  className="rounded-md px-3 py-2 text-sm text-slate-100 hover:bg-white/10"
+                  className="rounded-md px-3 py-2 text-[15px] text-slate-100 hover:bg-white/10 sm:text-base"
                   onClick={() => {
                     signOut();
                     navigate("/");
@@ -62,9 +62,9 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="mt-auto border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-slate-600">
+        <div className="mx-auto max-w-6xl px-4 py-8 text-[15px] leading-[1.65] text-slate-600">
           <p className="font-medium text-navy-900">가천대학교 행정학과 P-실무프로젝트 7조 프로토타입</p>
-          <p className="mt-2 leading-relaxed">
+          <p className="mt-2 leading-[1.65]">
             본 사이트는 수업 과제로 제작된 경험정보 통합 플랫폼 시연용입니다. 가천대학교 공식 홈페이지가 아니며, 게시글은 모두
             가상데이터입니다. 데이터는 이 브라우저의 LocalStorage에만 저장되며, 다른 사용자와 자동으로 공유되지 않습니다.
           </p>
@@ -80,7 +80,7 @@ export function AdminGuard({ children }) {
     return (
       <section className="mx-auto max-w-lg px-4 py-16 text-center">
         <h1 className="text-xl font-bold text-navy-950">관리자만 접근할 수 있습니다</h1>
-        <p className="mt-3 text-sm text-slate-600">조교·운영자 계정으로 로그인해 주세요.</p>
+        <p className="mt-3 text-base leading-[1.65] text-slate-600">조교·운영자 계정으로 로그인해 주세요.</p>
         <Link to="/login" state={{ intent: "admin", from: "/admin" }} className="mt-6 inline-block text-accent-600">
           관리자 로그인
         </Link>

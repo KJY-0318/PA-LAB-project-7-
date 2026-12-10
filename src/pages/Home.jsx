@@ -88,17 +88,17 @@ export function HomePage() {
     <>
       <section className="bg-navy-900 text-white">
         <div className="mx-auto max-w-6xl px-4 py-10">
-          <p className="text-xs tracking-wide text-blue-200">가천대학교 행정학과 · P-실무프로젝트 7조</p>
-          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">선후배의 경험정보를 한곳에서 찾아보세요</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200">
+          <p className="text-[13px] tracking-wide text-blue-100">가천대학교 행정학과 · P-실무프로젝트 7조</p>
+          <h1 className="mt-2 text-[2rem] font-bold leading-snug sm:text-[2.125rem]">선후배의 경험정보를 한곳에서 찾아보세요</h1>
+          <p className="mt-3 max-w-2xl text-[17px] leading-[1.65] text-slate-100">
             선후배의 합격수기와 학교생활 경험을 진로 분야와 경험 유형별로 살펴볼 수 있습니다. 공개에 동의하고 관리자 승인을 받은 글만 제공합니다.
           </p>
         </div>
       </section>
       <section className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
           <form
-            className="flex flex-col gap-2 sm:flex-row"
+            className="flex flex-col gap-3 sm:flex-row"
             onSubmit={(e) => {
               e.preventDefault();
               patch({ query: qDraft });
@@ -111,14 +111,14 @@ export function HomePage() {
               id="experience-search"
               value={qDraft}
               onChange={(e) => setQDraft(e.target.value)}
-              className="h-10 flex-1 rounded-md border border-slate-300 bg-white px-3 text-sm outline-none focus:border-accent-500"
+              className="h-11 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-base outline-none focus:border-accent-500"
               placeholder="제목, 본문, 팁, 진로 분야, 경험 세부 유형, 태그"
             />
-            <button type="submit" className="h-10 rounded-md bg-navy-900 px-4 text-sm text-white">
+            <button type="submit" className="h-11 shrink-0 rounded-md bg-navy-900 px-4 text-base text-white">
               검색
             </button>
           </form>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-[13px] leading-[1.6] text-slate-600 sm:text-sm">
             검색어는 글의 제목과 내용, 한 줄 팁, 요약, 진로·경험 정보, 키워드를 기준으로 찾습니다. 검색어와 선택한 조건을 모두 만족하는 결과만 보여집니다.
           </p>
         </div>
@@ -131,16 +131,16 @@ export function HomePage() {
                 const list = t === "전체" ? ALL_SUBTYPES : subtypesFor(t);
                 patch({ tab: t, subtype: list.includes(filters.subtype) ? filters.subtype : "" });
               }}
-              className={`rounded-full px-3 py-1.5 text-sm ${filters.tab === t ? "bg-navy-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}
+              className={`rounded-full px-3 py-1.5 text-[15px] ${filters.tab === t ? "bg-navy-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}
             >
               {t}
             </button>
           ))}
         </div>
-        <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs font-medium text-slate-500">
+        <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-[14px] font-medium text-slate-600">
             진로 분야
-            <select className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" value={filters.careerField} onChange={(e) => patch({ careerField: e.target.value })}>
+            <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.careerField} onChange={(e) => patch({ careerField: e.target.value })}>
               <option value="">전체</option>
               {CAREER_FIELDS.map((x) => (
                 <option key={x} value={x}>
@@ -149,9 +149,9 @@ export function HomePage() {
               ))}
             </select>
           </label>
-          <label className="text-xs font-medium text-slate-500">
+          <label className="text-[14px] font-medium text-slate-600">
             경험 세부 유형
-            <select className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" value={filters.subtype} onChange={(e) => patch({ subtype: e.target.value })}>
+            <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.subtype} onChange={(e) => patch({ subtype: e.target.value })}>
               <option value="">전체</option>
               {subtypeOptions.map((x) => (
                 <option key={x} value={x}>
@@ -160,9 +160,9 @@ export function HomePage() {
               ))}
             </select>
           </label>
-          <label className="text-xs font-medium text-slate-500">
+          <label className="text-[14px] font-medium text-slate-600">
             연도
-            <select className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" value={filters.year} onChange={(e) => patch({ year: e.target.value })}>
+            <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.year} onChange={(e) => patch({ year: e.target.value })}>
               <option value="">전체</option>
               {YEARS.map((x) => (
                 <option key={x} value={x}>
@@ -179,7 +179,7 @@ export function HomePage() {
                 setQDraft("");
                 setParams(new URLSearchParams(), { replace: true });
               }}
-              className="h-10 w-full rounded-md border border-slate-300 text-sm disabled:opacity-40"
+              className="h-11 w-full rounded-md border border-slate-300 text-[15px] disabled:opacity-40"
             >
               필터 초기화
             </button>
@@ -191,21 +191,21 @@ export function HomePage() {
               key={t}
               type="button"
               onClick={() => patch({ tag: filters.tag === t ? "" : t })}
-              className={`rounded-full px-3 py-1 text-xs ${filters.tag === t ? "bg-accent-500 text-white" : "bg-slate-100 text-slate-600"}`}
+              className={`rounded-full px-3 py-1.5 text-[13px] ${filters.tag === t ? "bg-accent-500 text-white" : "bg-slate-100 text-slate-700"}`}
             >
               #{t}
             </button>
           ))}
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <h2 className="text-lg font-semibold text-navy-900">경험정보 통합 게시판</h2>
+          <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-600">
               검색 결과 {results.length}건 · {SORTS.find((s) => s.id === filters.sort)?.label}
             </p>
-            <label className="text-xs text-slate-500">
+            <label className="text-sm text-slate-600">
               정렬
-              <select className="ml-2 h-9 rounded-md border border-slate-300 bg-white px-2 text-sm" value={filters.sort} onChange={(e) => patch({ sort: e.target.value })}>
+              <select className="ml-2 h-10 rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.sort} onChange={(e) => patch({ sort: e.target.value })}>
                 {SORTS.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
@@ -216,7 +216,7 @@ export function HomePage() {
           </div>
         </div>
         {results.length === 0 ? (
-          <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-slate-600">
+          <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-base leading-[1.65] text-slate-600">
             검색 결과가 없습니다. 다른 검색어나 필터를 선택해 주세요.
           </div>
         ) : (

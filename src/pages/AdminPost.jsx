@@ -52,28 +52,28 @@ export function AdminPostPage() {
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-8">
-      <Link to="/admin" className="text-sm text-accent-600">
+      <Link to="/admin" className="text-[15px] text-accent-600">
         ← 검토 목록
       </Link>
-      <h1 className="mt-3 text-2xl font-bold text-navy-950">검토: {post.title}</h1>
-      <p className="mt-2 text-xs text-slate-500">
+      <h1 className="mt-3 text-2xl font-bold leading-snug text-navy-950">검토: {post.title}</h1>
+      <p className="mt-2 text-sm leading-[1.6] text-slate-600">
         {post.experienceType} · {post.experienceSubtype} · {post.careerField} · 조회수 {post.viewCount || 0} (관리자 열람은 집계하지 않음)
       </p>
       <label className="mt-6 block text-sm font-medium">
         제목
-        <input className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-base" value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="mt-4 block text-sm font-medium">
         본문
-        <textarea className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" rows={10} value={content} onChange={(e) => setContent(e.target.value)} />
+        <textarea className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-base leading-[1.65]" rows={10} value={content} onChange={(e) => setContent(e.target.value)} />
       </label>
       <label className="mt-4 block text-sm font-medium">
         처리 사유
-        <textarea className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-base leading-[1.65]" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <div className="mt-4 flex flex-wrap gap-2">
         {REVIEW_STATUSES.map((s) => (
-          <button key={s} type="button" onClick={() => save(s)} className={`rounded-md px-3 py-2 text-sm ${s === status ? "bg-navy-900 text-white" : "border border-slate-300"}`}>
+          <button key={s} type="button" onClick={() => save(s)} className={`rounded-md px-3 py-2 text-[15px] ${s === status ? "bg-navy-900 text-white" : "border border-slate-300"}`}>
             {s}
           </button>
         ))}

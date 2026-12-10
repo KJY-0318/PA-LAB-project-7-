@@ -13,11 +13,11 @@ export function SavedPage() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-2xl font-bold text-navy-950">저장한 글</h1>
-      <p className="mt-2 text-sm text-slate-600">
+      <p className="mt-2 text-base leading-[1.65] text-slate-600">
         북마크는 이 브라우저에만 저장됩니다. 다른 기기나 다른 브라우저와는 자동으로 연동되지 않습니다.
       </p>
       {hidden > 0 && (
-        <p className="mt-3 text-xs text-slate-500">승인 취소 또는 비공개 처리된 글 {hidden}건은 목록에서 숨겼습니다.</p>
+        <p className="mt-3 text-sm leading-[1.6] text-slate-600">승인 취소 또는 비공개 처리된 글 {hidden}건은 목록에서 숨겼습니다.</p>
       )}
       <div className="mt-6">
         {saved.length === 0 ? (

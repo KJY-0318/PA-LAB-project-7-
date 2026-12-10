@@ -7,6 +7,21 @@
   --color-navy-800: #1b3a63;
   --color-accent-500: #1d6fd8;
   --color-accent-600: #1558b0;
+  --color-slate-500: #475569;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.55;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1rem;
+  --text-base--line-height: 1.65;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.35;
+  --text-3xl: 2.0625rem;
+  --text-3xl--line-height: 1.3;
 }
 
 html,
@@ -15,9 +30,47 @@ body,
   min-height: 100%;
 }
 
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: #f8fafc;
-  color: #0f172a;
+  color: #1e293b;
   font-family: var(--font-sans);
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3 {
+  color: #0b1f3a;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
+
+p,
+li,
+label,
+dd,
+dt {
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
+
+input,
+select,
+textarea,
+button {
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  font-size: 16px;
 }

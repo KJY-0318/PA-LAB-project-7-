@@ -6,7 +6,7 @@ import { sha256Hex, randomToken } from "../lib/crypto";
 import { today, uid } from "../lib/format";
 import { useApp } from "../store";
 
-const field = "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-accent-500";
+const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
 
 export function WritePage() {
   const { savePost } = useApp();
@@ -76,9 +76,9 @@ export function WritePage() {
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-8">
-      <p className="text-xs text-slate-500">로그인 없이 등록할 수 있습니다. 학번·연락처는 받지 않습니다. 제출 후 접수번호와 확인 토큰을 보관하세요.</p>
+      <p className="text-sm leading-[1.6] text-slate-600">로그인 없이 등록할 수 있습니다. 학번·연락처는 받지 않습니다. 제출 후 접수번호와 확인 토큰을 보관하세요.</p>
       <h1 className="mt-2 text-2xl font-bold text-navy-950">경험정보 등록</h1>
-      <form className="mt-6 space-y-4" onSubmit={submit}>
+      <form className="mt-6 space-y-5" onSubmit={submit}>
         <label className="block text-sm font-medium text-navy-900">
           제목
           <input className={field} value={form.title} onChange={(e) => set("title", e.target.value)} />
@@ -181,7 +181,7 @@ export function WritePage() {
           <input className={field} value={form.authorName} onChange={(e) => set("authorName", e.target.value)} />
         </label>
         <fieldset className="text-sm">
-          <legend className="text-xs text-slate-500">공개동의</legend>
+          <legend className="text-sm text-slate-600">공개동의</legend>
           {["동의", "미동의"].map((c) => (
             <label key={c} className="mr-4">
               <input type="radio" checked={form.consent === c} onChange={() => set("consent", c)} /> {c}
@@ -189,7 +189,7 @@ export function WritePage() {
           ))}
         </fieldset>
         {error && <p className="text-sm text-red-800">{error}</p>}
-        <button type="submit" disabled={busy} className="rounded-lg bg-navy-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+        <button type="submit" disabled={busy} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white disabled:opacity-50">
           제출하기
         </button>
       </form>
