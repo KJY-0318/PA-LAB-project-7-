@@ -91,7 +91,7 @@ export function HomePage() {
           <p className="text-xs tracking-wide text-blue-200">가천대학교 행정학과 · P-실무프로젝트 7조</p>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">선후배의 경험정보를 한곳에서 찾아보세요</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200">
-            합격수기와 학교생활경험을 진로 분야·경험 세부 유형으로 살펴볼 수 있습니다. 공개동의와 관리자 승인을 받은 글만 표시됩니다.
+            선후배의 합격수기와 학교생활 경험을 진로 분야와 경험 유형별로 살펴볼 수 있습니다. 공개에 동의하고 관리자 승인을 받은 글만 제공합니다.
           </p>
         </div>
       </section>
@@ -119,7 +119,7 @@ export function HomePage() {
             </button>
           </form>
           <p className="mt-3 text-xs text-slate-500">
-            제목, 본문, 한 줄 팁, 요약문, 진로 분야, 경험 세부 유형, 키워드 태그를 대상으로 검색합니다. 모든 조건은 AND로 적용됩니다.
+            검색어는 글의 제목과 내용, 한 줄 팁, 요약, 진로·경험 정보, 키워드를 기준으로 찾습니다. 검색어와 선택한 조건을 모두 만족하는 결과만 보여집니다.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
