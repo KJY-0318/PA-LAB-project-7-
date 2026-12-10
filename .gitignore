@@ -1,0 +1,7 @@
+node_modules
+dist
+.DS_Store
+_*.js
+_*.txt
+_ext_*.txt
+_ext_*.js

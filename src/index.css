@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --color-navy-950: #0b1f3a;
+  --color-navy-900: #122a4a;
+  --color-navy-800: #1b3a63;
+  --color-accent-500: #1d6fd8;
+  --color-accent-600: #1558b0;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: var(--font-sans);
+}
