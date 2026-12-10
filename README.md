@@ -25,6 +25,8 @@ npm run pack
 
 `site/index.html` 또는 `index.html.html`이 만들어집니다.
 
+로컬 연동은 `.env.example`을 복사해 `.env.local`을 만들고 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`만 넣습니다. Secret Key와 service_role 키는 넣지 않습니다.
+
 ### Vercel
 
 - Framework Preset: `Vite`
@@ -32,6 +34,7 @@ npm run pack
 - Output Directory: `dist`
 - Install Command: `npm install`
 - Production Branch: `main`
+- Environment Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
 
 관리자 초대 코드: `GACHON-PA-ADMIN`  
 학교 이메일: `@gachon.ac.kr` 또는 `@gc.gachon.ac.kr`

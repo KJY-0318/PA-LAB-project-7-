@@ -1,17 +1,15 @@
-import { Link, useLocation, useParams } from "react-router-dom";
-import { useApp } from "../store";
+import { Link, useLocation } from "react-router-dom";
 
 export function SubmitDonePage() {
-  const { id } = useParams();
   const location = useLocation();
-  const post = useApp().store.posts.find((p) => p.id === id);
   const lookupToken = location.state?.lookupToken;
-  const submitterCode = location.state?.submitterCode || post?.submitterCode;
+  const submitterCode = location.state?.submitterCode;
+  const title = location.state?.title;
 
-  if (!post) {
+  if (!submitterCode && !lookupToken) {
     return (
       <section className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <p>제출 정보를 찾을 수 없습니다.</p>
+        <p>제출 정보를 찾을 수 없습니다. 확인 토큰은 제출 직후 한 번만 표시됩니다.</p>
         <Link to="/register" className="text-accent-600">
           등록 페이지로
         </Link>
@@ -31,7 +29,7 @@ export function SubmitDonePage() {
         ) : (
           <p className="text-sm text-slate-600">확인 토큰은 제출 직후 한 번만 표시됩니다. 이 페이지를 새로고침하면 다시 볼 수 없습니다.</p>
         )}
-        <p className="mt-1">제목: {post.title}</p>
+        {title && <p className="mt-1">제목: {title}</p>}
         <p className="text-sm text-slate-600">접수번호와 확인 토큰을 함께 보관하세요. 접수번호만으로는 제출 내역을 조회할 수 없습니다.</p>
       </div>
       <Link to="/status" className="mt-6 inline-block text-accent-600">

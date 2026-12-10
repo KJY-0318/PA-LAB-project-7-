@@ -200,7 +200,7 @@ export function HomePage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
-            <p className="mt-1 text-sm text-slate-600">작성자 동의 및 관리자 검토를 마친 게시물입니다.</p>
+            <p className="mt-1 text-sm text-slate-600">작성자 동의 및 관리자 검토를 마친 게시물입니다. 가상 예시는 따로 표시됩니다.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-slate-600">

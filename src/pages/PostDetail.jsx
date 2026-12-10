@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { EngagementBar } from "../components/EngagementBar";
 import { isPublicPost } from "../domain/post";
-import { displayAuthor, formatDate, uid } from "../lib/format";
+import { displayAuthor, formatDate } from "../lib/format";
 import { useApp } from "../store";
 
 export function PostDetailPage() {
@@ -40,6 +40,9 @@ export function PostDetailPage() {
         <span className="rounded bg-navy-900 px-2 py-0.5 text-[13px] font-medium text-white">{post.experienceType}</span>
         <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.experienceSubtype}</span>
         <span className="rounded bg-slate-100 px-2 py-0.5 text-[13px] text-slate-700">{post.careerField}</span>
+        {post.isVirtual ? (
+          <span className="rounded bg-slate-100 px-2 py-0.5 text-[13px] text-slate-600">가상 예시</span>
+        ) : null}
       </div>
       <h1 className="mt-4 text-[1.75rem] font-bold leading-snug text-navy-950 sm:text-[2rem]">{post.title}</h1>
       <p className="mt-3 text-[13px] leading-snug text-slate-600 sm:text-sm">
@@ -94,16 +97,13 @@ export function PostDetailPage() {
         className="mt-8 space-y-2 rounded-xl border border-slate-200 p-4"
         onSubmit={(e) => {
           e.preventDefault();
-          app.addReport({
-            id: uid("rp"),
-            postId: post.id,
-            type: reportType,
-            body: reportBody,
-            status: "미처리",
-            createdAt: new Date().toISOString(),
-          });
-          setReportMsg("신고가 접수되었습니다.");
-          setReportBody("");
+          app
+            .addReport({ postId: post.id, type: reportType, body: reportBody })
+            .then(() => {
+              setReportMsg("신고가 접수되었습니다.");
+              setReportBody("");
+            })
+            .catch((err) => setReportMsg(err?.message || "신고 접수에 실패했습니다."));
         }}
       >
         <h2 className="text-lg font-semibold text-navy-900">오류·신고</h2>

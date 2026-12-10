@@ -1,4 +1,5 @@
-import { NavLink, Outlet, Link, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { useApp } from "../store";
 
 const navClass = ({ isActive }) =>
@@ -7,7 +8,7 @@ const navClass = ({ isActive }) =>
   }`;
 
 export function Layout() {
-  const { isAdmin, session, signOut } = useApp();
+  const { isAdmin, session, signOut, store } = useApp();
   const navigate = useNavigate();
 
   return (
@@ -42,8 +43,8 @@ export function Layout() {
                 <button
                   type="button"
                   className="rounded-md px-3 py-2 text-[15px] text-slate-100 hover:bg-white/10 sm:text-base"
-                  onClick={() => {
-                    signOut();
+                  onClick={async () => {
+                    await signOut();
                     navigate("/");
                   }}
                 >
@@ -59,14 +60,17 @@ export function Layout() {
         </div>
       </header>
       <main className="flex-1">
+        {store?.dbError ? (
+          <div className="border-b border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-900">{store.dbError}</div>
+        ) : null}
         <Outlet />
       </main>
       <footer className="mt-auto border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-6xl px-4 py-8 text-[15px] leading-[1.65] text-slate-600">
           <p className="font-medium text-navy-900">가천대학교 행정학과 P-실무프로젝트 7조 프로토타입</p>
           <p className="mt-2 leading-[1.65]">
-            본 사이트는 수업 과제로 제작된 경험정보 통합 플랫폼 시연용입니다. 가천대학교 공식 홈페이지가 아니며, 게시글은 모두
-            가상데이터입니다. 데이터는 이 브라우저의 LocalStorage에만 저장되며, 다른 사용자와 자동으로 공유되지 않습니다.
+            본 사이트는 수업 과제로 제작된 경험정보 통합 플랫폼입니다. 가천대학교 공식 홈페이지가 아닙니다. 공개 승인 글은
+            데이터베이스에서 불러오며, 가상 예시 글은 실제 게시물과 구분해 표시합니다. 좋아요와 북마크는 이 브라우저에만 저장됩니다.
           </p>
         </div>
       </footer>
@@ -75,17 +79,35 @@ export function Layout() {
 }
 
 export function AdminGuard({ children }) {
-  const { isAdmin } = useApp();
-  if (!isAdmin) {
+  const { isAdmin, authReady, verifyAdmin } = useApp();
+  const location = useLocation();
+  const [checked, setChecked] = useState(false);
+  const [allowed, setAllowed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!authReady) return undefined;
+    setChecked(false);
+    verifyAdmin().then((ok) => {
+      if (!cancelled) {
+        setAllowed(ok);
+        setChecked(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, location.pathname, verifyAdmin]);
+
+  if (!authReady || !checked) {
     return (
-      <section className="mx-auto max-w-lg px-4 py-16 text-center">
-        <h1 className="text-xl font-bold text-navy-950">관리자만 접근할 수 있습니다</h1>
-        <p className="mt-3 text-base leading-[1.65] text-slate-600">조교·운영자 계정으로 로그인해 주세요.</p>
-        <Link to="/login" state={{ intent: "admin", from: "/admin" }} className="mt-6 inline-block text-accent-600">
-          관리자 로그인
-        </Link>
+      <section className="mx-auto max-w-lg px-4 py-16 text-center text-base text-slate-600">
+        권한을 확인하는 중입니다.
       </section>
     );
+  }
+  if (!allowed || !isAdmin) {
+    return <Navigate to="/login" replace state={{ intent: "admin", from: `${location.pathname}${location.search}` }} />;
   }
   return children;
 }

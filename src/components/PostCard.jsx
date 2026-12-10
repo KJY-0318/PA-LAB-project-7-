@@ -12,6 +12,9 @@ export function PostCard({ post }) {
         <div className="flex flex-wrap gap-2">
           <span className="rounded bg-navy-900 px-2 py-0.5 text-[13px] font-medium text-white">{post.experienceType}</span>
           <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.experienceSubtype}</span>
+          {post.isVirtual ? (
+            <span className="rounded bg-slate-100 px-2 py-0.5 text-[13px] text-slate-600">가상 예시</span>
+          ) : null}
         </div>
         <h2 className="mt-4 line-clamp-2 text-lg font-semibold leading-snug text-navy-900">{post.title}</h2>
         <p className="mt-3 line-clamp-3 text-base leading-[1.65] text-slate-700">{post.shortTip}</p>

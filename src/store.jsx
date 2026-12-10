@@ -1,10 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { isPublicPost } from "./domain/post";
-import {
-  getSession,
-  signOut as authSignOut,
-  subscribeAuth,
-} from "./lib/authRepo";
+import { getSession, initAuth, isAdminSession, requireAdminAccess, signOut as authSignOut, subscribeAuth } from "./lib/authRepo";
 import {
   bookmarkCount,
   getViewerId,
@@ -18,16 +14,42 @@ import {
   toggleLike as repoToggleLike,
   userBookmarks,
 } from "./lib/engagementRepo";
-import { loadStore, setPostViewCount, subscribeStore, upsertPost, addReport } from "./lib/postRepo";
+import {
+  addRemoteReport,
+  loadStore,
+  lookupSubmission,
+  setPostViewCount,
+  submitExperience,
+  subscribeStore,
+  updateReview,
+} from "./lib/postRepo";
 
 const Ctx = createContext(null);
 
 export function StoreProvider({ children }) {
-  const [store, setStore] = useState(() => loadStore());
+  const [store, setStore] = useState({ posts: [], reports: [], dbError: "", dbReady: false });
   const [session, setSession] = useState(() => getSession());
+  const [authReady, setAuthReady] = useState(false);
   const [engagement, setEngagement] = useState(() => loadEngagement());
-  useEffect(() => subscribeStore(() => setStore(loadStore())), []);
-  useEffect(() => subscribeAuth(() => setSession(getSession())), []);
+
+  async function refresh(admin = session?.role === "admin") {
+    const next = await loadStore({ admin });
+    setStore(next);
+  }
+
+  useEffect(() => {
+    initAuth().then((s) => {
+      setSession(s);
+      setAuthReady(true);
+    });
+    return subscribeAuth(() => setSession(getSession()));
+  }, []);
+
+  useEffect(() => {
+    refresh(session?.role === "admin");
+  }, [session?.role]);
+
+  useEffect(() => subscribeStore(() => refresh(session?.role === "admin")), [session?.role]);
   useEffect(() => subscribeEngagement(() => setEngagement(loadEngagement())), []);
 
   const value = useMemo(() => {
@@ -38,7 +60,9 @@ export function StoreProvider({ children }) {
     return {
       store,
       session,
-      isAdmin: session?.role === "admin",
+      authReady,
+      isAdmin: isAdminSession(session),
+      verifyAdmin: requireAdminAccess,
       viewerId,
       signOut: authSignOut,
       likesOf,
@@ -47,6 +71,7 @@ export function StoreProvider({ children }) {
       liked: (postId) => hasLiked(viewerId, postId, engagement),
       bookmarked: (postId) => hasBookmarked(viewerId, postId, engagement),
       myBookmarkIds: userBookmarks(viewerId, engagement).map((x) => x.postId),
+      refresh,
       recordView(post, { adminReview = false } = {}) {
         const result = recordPublicView({
           postId: post.id,
@@ -63,10 +88,23 @@ export function StoreProvider({ children }) {
       toggleBookmark(postId) {
         return repoToggleBookmark(viewerId, postId);
       },
-      savePost: upsertPost,
-      addReport,
+      async savePost(post, patch) {
+        await updateReview(post, patch);
+        await refresh(true);
+      },
+      async submitExperience(form) {
+        const result = await submitExperience(form);
+        await refresh(session?.role === "admin");
+        return result;
+      },
+      async lookupSubmission(code, token) {
+        return lookupSubmission(code, token);
+      },
+      async addReport(report) {
+        await addRemoteReport(report);
+      },
     };
-  }, [store, session, engagement]);
+  }, [store, session, authReady, engagement]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

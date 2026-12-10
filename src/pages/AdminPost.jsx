@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { REVIEW_STATUSES } from "../data/constants";
-import { today } from "../lib/format";
 import { useApp } from "../store";
 
 export function AdminPostPage() {
@@ -14,6 +13,14 @@ export function AdminPostPage() {
   const [content, setContent] = useState(post?.content ?? "");
   const [msg, setMsg] = useState("");
 
+  useEffect(() => {
+    if (!post) return;
+    setStatus(post.reviewStatus);
+    setReason(post.reviewReason ?? "");
+    setTitle(post.title);
+    setContent(post.content);
+  }, [post?.id]);
+
   if (!post) {
     return (
       <section className="mx-auto max-w-3xl px-4 py-16 text-center">
@@ -25,29 +32,26 @@ export function AdminPostPage() {
     );
   }
 
-  function save(nextStatus) {
+  async function save(nextStatus) {
     const err =
-      nextStatus === "승인" && post.consent !== "동의"
-        ? "공개동의가 없는 게시글은 승인할 수 없습니다."
-        : (nextStatus === "반려" || nextStatus === "수정 요청") && !reason.trim()
-          ? `${nextStatus} 처리할 때는 사유를 입력해야 합니다.`
-          : null;
+      post.isVirtual
+        ? "가상 예시 글은 데이터베이스에서 검토할 수 없습니다."
+        : nextStatus === "승인" && post.consent !== "동의"
+          ? "공개동의가 없는 게시글은 승인할 수 없습니다."
+          : (nextStatus === "반려" || nextStatus === "수정 요청") && !reason.trim()
+            ? `${nextStatus} 처리할 때는 사유를 입력해야 합니다.`
+            : null;
     if (err) {
       setMsg(err);
       return;
     }
-    savePost({
-      ...post,
-      title,
-      content,
-      reviewStatus: nextStatus,
-      reviewReason: reason,
-      reviewedAt: today(),
-      updatedAt: today(),
-      reviewHistory: [...(post.reviewHistory || []), { status: nextStatus, reason, at: today() }],
-    });
-    setStatus(nextStatus);
-    setMsg("저장되었습니다.");
+    try {
+      await savePost(post, { title, content, reviewStatus: nextStatus, reviewReason: reason });
+      setStatus(nextStatus);
+      setMsg("저장되었습니다.");
+    } catch (e) {
+      setMsg(e?.message || "저장에 실패했습니다.");
+    }
   }
 
   return (

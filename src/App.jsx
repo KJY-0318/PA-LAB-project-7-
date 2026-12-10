@@ -50,6 +50,14 @@ export default function App() {
                 </AdminGuard>
               }
             />
+            <Route
+              path="/admin/*"
+              element={
+                <AdminGuard>
+                  <Navigate to="/admin" replace />
+                </AdminGuard>
+              }
+            />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

@@ -1,15 +1,13 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY } from "../data/constants";
-import { buildSummary, subtypesFor, withDisclaimer } from "../domain/post";
-import { sha256Hex, randomToken } from "../lib/crypto";
-import { today, uid } from "../lib/format";
+import { buildSummary, subtypesFor } from "../domain/post";
 import { useApp } from "../store";
 
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
 
 export function WritePage() {
-  const { savePost } = useApp();
+  const { submitExperience } = useApp();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     title: "",
@@ -47,31 +45,24 @@ export function WritePage() {
       setError("메인 공개를 위해서는 공개동의가 필요합니다. 미동의 글은 검토만 가능합니다.");
     }
     setBusy(true);
-    const id = uid("p");
-    const lookupToken = randomToken();
-    const post = {
-      ...form,
-      id,
-      relatedCourses: [],
-      campusExperienceKind: form.experienceType === "학교생활경험" ? form.experienceSubtype : "",
-      ownerEmail: "",
-      reviewStatus: "검토대기",
-      reviewReason: "",
-      aiSummary: buildSummary(form),
-      summarySource: "rule-based",
-      createdAt: today(),
-      updatedAt: today(),
-      reviewedAt: "",
-      reviewHistory: [],
-      jobDetail: "",
-      submitterCode: `GC-${id.toUpperCase()}`,
-      lookupTokenHash: await sha256Hex(lookupToken),
-      viewCount: 0,
-      content: withDisclaimer(form.content),
-    };
-    savePost(post);
-    setBusy(false);
-    navigate(`/submit/${id}`, { state: { lookupToken, submitterCode: post.submitterCode } });
+    try {
+      const result = await submitExperience({
+        ...form,
+        relatedCourses: [],
+        aiSummary: buildSummary(form),
+      });
+      navigate(`/submit/${result.id}`, {
+        state: {
+          lookupToken: result.lookup_token,
+          submitterCode: result.submitter_code,
+          title: form.title,
+        },
+      });
+    } catch (err) {
+      setError(err?.message || "등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

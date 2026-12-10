@@ -42,6 +42,7 @@ export function AdminPage() {
               {p.title}
             </Link>
             <p className="mt-2 text-sm leading-snug text-slate-600">
+              {p.isVirtual ? "가상 예시 · " : ""}
               {p.reviewStatus} · {p.experienceType} · {p.experienceSubtype} · {formatDate(p.createdAt)} · 조회 {p.viewCount || 0}
             </p>
           </li>

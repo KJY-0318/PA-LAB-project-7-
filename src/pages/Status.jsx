@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { isPublicPost } from "../domain/post";
-import { sha256Hex } from "../lib/crypto";
 import { formatDate } from "../lib/format";
 import { useApp } from "../store";
 
 export function StatusPage() {
-  const { store } = useApp();
+  const { lookupSubmission } = useApp();
   const [code, setCode] = useState("");
   const [token, setToken] = useState("");
   const [row, setRow] = useState(null);
@@ -24,13 +23,12 @@ export function StatusPage() {
       setError("접수번호와 확인 토큰을 모두 입력해 주세요.");
       return;
     }
-    const hash = await sha256Hex(t);
-    const found = store.posts.find((p) => p.submitterCode === c && p.lookupTokenHash && p.lookupTokenHash === hash);
-    if (!found) {
-      setError("일치하는 제출 내역이 없습니다. 접수번호만으로는 조회할 수 없습니다.");
-      return;
+    try {
+      const found = await lookupSubmission(c, t);
+      setRow(found);
+    } catch (err) {
+      setError(err?.message || "조회에 실패했습니다.");
     }
-    setRow(found);
   }
 
   return (

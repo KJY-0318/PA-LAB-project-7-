@@ -7,7 +7,7 @@ import { useApp } from "../store";
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
 
 export function LoginPage() {
-  const { isAdmin } = useApp();
+  const { isAdmin, authReady } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from ?? "/admin";
@@ -20,8 +20,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (isAdmin) navigate(from.startsWith("/admin") ? from : "/admin", { replace: true });
-  }, [isAdmin]);
+    if (authReady && isAdmin) navigate(from.startsWith("/admin") ? from : "/admin", { replace: true });
+  }, [authReady, isAdmin, from, navigate]);
 
   async function submit(e) {
     e.preventDefault();
@@ -29,7 +29,12 @@ export function LoginPage() {
     setBusy(true);
     try {
       if (mode === "register") {
-        await registerAdmin({ email, password, displayName, adminCode });
+        const result = await registerAdmin({ email, password, displayName, adminCode });
+        if (result?.pending) {
+          setError(result.message);
+          setMode("login");
+          return;
+        }
       } else {
         await loginAdmin(email, password);
       }
@@ -86,7 +91,7 @@ export function LoginPage() {
         )}
       </p>
       <p className="mt-6 text-sm leading-[1.6] text-slate-600">
-        교육용 모의 인증입니다. 비밀번호는 해시로만 저장됩니다. <Link to="/" className="underline">메인으로</Link>
+        관리자 권한은 데이터베이스의 역할로 확인합니다. 비밀번호는 코드에 포함되지 않습니다. <Link to="/" className="underline">메인으로</Link>
       </p>
     </section>
   );
