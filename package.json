@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/pack-site.mjs",
+    "build": "vite build",
+    "pack": "node scripts/pack-site.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

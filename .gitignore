@@ -1,6 +1,7 @@
 node_modules
 dist
 .DS_Store
+.tools
 _*.js
 _*.txt
 _ext_*.txt

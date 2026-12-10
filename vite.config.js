@@ -4,11 +4,12 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: "./",
+  base: "/",
   build: {
-    outDir: "site",
+    outDir: "dist",
     emptyOutDir: true,
     modulePreload: false,
   },
   server: { port: 5173, open: true },
+  preview: { port: 4173 },
 });
