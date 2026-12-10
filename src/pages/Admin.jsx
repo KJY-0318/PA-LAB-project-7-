@@ -36,6 +36,11 @@ export function AdminPage() {
       </div>
       {openReports.length > 0 && <p className="mt-4 text-sm text-orange-900">미처리 신고 {openReports.length}건</p>}
       <ul className="mt-4 space-y-2">
+        {posts.length === 0 ? (
+          <li className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-base text-slate-600">
+            아직 등록된 경험정보가 없습니다.
+          </li>
+        ) : null}
         {posts.map((p) => (
           <li key={p.id} className="rounded-xl border border-slate-200 bg-white p-4">
             <Link to={`/admin/posts/${p.id}`} className="text-lg font-semibold leading-snug text-navy-900 hover:underline">

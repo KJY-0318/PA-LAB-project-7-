@@ -1,4 +1,4 @@
-import { ADMIN_INVITE_CODE, SCHOOL_DOMAINS } from "../data/constants";
+import { SCHOOL_DOMAINS } from "../data/constants";
 import { nowIso } from "./format";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
 
@@ -22,6 +22,15 @@ function schoolEmail(email) {
 
 function emit() {
   listeners.forEach((fn) => fn());
+}
+
+function clearLegacyAuthStorage() {
+  try {
+    localStorage.removeItem("gachon-pa-auth-users-v1");
+    localStorage.removeItem("gachon-pa-auth-session-v1");
+  } catch {
+    /* ignore */
+  }
 }
 
 async function profileSession(user) {
@@ -84,6 +93,7 @@ export function subscribeAuth(fn) {
 }
 
 export async function initAuth() {
+  clearLegacyAuthStorage();
   if (!isSupabaseConfigured()) {
     cached = null;
     emit();
@@ -130,33 +140,8 @@ export async function signOut() {
   const supabase = getSupabase();
   if (supabase) await supabase.auth.signOut();
   cached = null;
+  clearLegacyAuthStorage();
   emit();
-}
-
-export async function registerAdmin({ email, password, displayName, adminCode }) {
-  if (!isSupabaseConfigured()) throw new AuthError(supabaseConfigError());
-  const c = email.trim().toLowerCase();
-  if (!schoolEmail(c)) throw new AuthError(`학교 계정만 사용할 수 있습니다. (${SCHOOL_DOMAINS.join(", ")})`);
-  if (password.length < 8) throw new AuthError("비밀번호는 8자 이상이어야 합니다.");
-  const name = displayName.trim();
-  if (!name) throw new AuthError("표시 이름을 입력해 주세요.");
-  if (adminCode.trim() !== ADMIN_INVITE_CODE) throw new AuthError("관리자 초대 코드가 올바르지 않습니다.");
-  const supabase = getSupabase();
-  const { data, error } = await supabase.auth.signUp({
-    email: c,
-    password,
-    options: { data: { display_name: name } },
-  });
-  if (error) throw new AuthError(error.message);
-  if (data.session) await supabase.auth.signOut();
-  cached = null;
-  emit();
-  return {
-    pending: true,
-    message: data.session
-      ? "계정이 생성되었습니다. 관리자 권한은 데이터베이스에서 지정된 뒤 로그인할 수 있습니다."
-      : "계정이 생성되었습니다. 이메일 확인 후, 데이터베이스에서 관리자 권한을 지정한 뒤 로그인해 주세요.",
-  };
 }
 
 export async function loginAdmin(email, password) {

@@ -37,12 +37,8 @@ export const TAG_PRESETS = ["공무원", "공기업", "NCS", "자격증", "행�
 
 export const SCHOOL_DOMAINS = ["gachon.ac.kr", "gc.gachon.ac.kr"];
 
-export const ADMIN_INVITE_CODE = "GACHON-PA-ADMIN";
-
 export const KEYS = {
-  users: "gachon-pa-auth-users-v1",
-  session: "gachon-pa-auth-session-v1",
-  store: "gachon-pa-experience-v1",
+  store: "gachon-pa-experience-v2",
   engagement: "gachon-pa-engagement-v1",
   viewer: "gachon-pa-viewer-v1",
 };

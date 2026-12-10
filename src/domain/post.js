@@ -5,10 +5,18 @@ import {
   PASS_SUBTYPES,
   REVIEW_STATUSES,
 } from "../data/constants";
-import { VIRTUAL_DISCLAIMER } from "../data/seed";
+const TEST_TITLE_PREFIXES = ["연결 테스트 글", "웹 등록 연결 테스트", "미동의 승인차단 테스트"];
 
 export function isPublicPost(post) {
   return post?.consent === "동의" && post?.reviewStatus === "승인";
+}
+
+export function isOperationalPost(post) {
+  if (!post) return false;
+  if (post.isVirtual || post.dataSource === "seed") return false;
+  if (String(post.title || "").startsWith("[가상]")) return false;
+  if (String(post.submitterCode || "").startsWith("GC-SEED")) return false;
+  return !TEST_TITLE_PREFIXES.some((t) => String(post.title || "").startsWith(t));
 }
 
 export function subtypesFor(type) {
@@ -81,11 +89,6 @@ export function normalizePost(raw) {
   post.experienceSubtype = deriveSubtype({ ...post, experienceSubtype: raw.experienceSubtype });
   if (post.dataSource === "seed") post.isVirtual = true;
   return post;
-}
-
-export function withDisclaimer(content) {
-  if (content.includes("[가상데이터]")) return content;
-  return `${content}\n\n${VIRTUAL_DISCLAIMER}`;
 }
 
 export function buildSummary(form) {

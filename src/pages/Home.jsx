@@ -200,7 +200,7 @@ export function HomePage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
-            <p className="mt-1 text-sm text-slate-600">작성자 동의 및 관리자 검토를 마친 게시물입니다. 가상 예시는 따로 표시됩니다.</p>
+            <p className="mt-1 text-sm text-slate-600">작성자 동의 및 관리자 검토를 마친 게시물입니다.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-slate-600">
@@ -220,7 +220,9 @@ export function HomePage() {
         </div>
         {results.length === 0 ? (
           <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-base leading-[1.65] text-slate-600">
-            검색 결과가 없습니다. 다른 검색어나 필터를 선택해 주세요.
+            {publicPosts.length === 0 && !dirty
+              ? "아직 등록된 경험정보가 없습니다."
+              : "검색 조건에 맞는 게시물이 없습니다."}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

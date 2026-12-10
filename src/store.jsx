@@ -64,7 +64,12 @@ export function StoreProvider({ children }) {
       isAdmin: isAdminSession(session),
       verifyAdmin: requireAdminAccess,
       viewerId,
-      signOut: authSignOut,
+      async signOut() {
+        await authSignOut();
+        setSession(null);
+        const next = await loadStore({ admin: false });
+        setStore(next);
+      },
       likesOf,
       viewsOf,
       bookmarksOf: (postId) => bookmarkCount(postId, engagement),

@@ -1,7 +1,6 @@
 import { KEYS } from "../data/constants";
-import { SEED_POSTS } from "../data/seed";
-import { normalizePost, withDisclaimer } from "../domain/post";
-import { isUuid, mergeById, rowToPost } from "./postMapper";
+import { isOperationalPost, normalizePost } from "../domain/post";
+import { isUuid, rowToPost } from "./postMapper";
 import { today } from "./format";
 import { requireAdminAccess } from "./authRepo";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
@@ -10,24 +9,31 @@ import { readJson, writeJson } from "./storage";
 
 const listeners = new Set();
 
-function seedPosts() {
-  return SEED_POSTS.map((p) => normalizePost({ ...p, content: withDisclaimer(p.content), dataSource: "seed", isVirtual: true })).filter(Boolean);
+function clearLegacyPostStorage() {
+  try {
+    localStorage.removeItem("gachon-pa-experience-v1");
+  } catch {
+    /* ignore */
+  }
 }
 
 function localStore() {
+  clearLegacyPostStorage();
   const raw = readJson(KEYS.store, null);
   if (!raw) {
-    const seeded = { version: 1, posts: seedPosts(), reports: [] };
-    writeJson(KEYS.store, seeded);
-    return seeded;
+    const empty = { version: 2, posts: [], reports: [] };
+    writeJson(KEYS.store, empty);
+    return empty;
   }
-  const posts = (raw.posts ?? []).map((p) => {
-    const n = normalizePost(p);
-    if (!n) return null;
-    n.viewCount = Math.max(n.viewCount || 0, viewCountFromLog(n.id));
-    return n;
-  }).filter(Boolean);
-  return { version: 1, posts, reports: raw.reports ?? [] };
+  const posts = (raw.posts ?? [])
+    .map((p) => {
+      const n = normalizePost(p);
+      if (!n || !isOperationalPost(n)) return null;
+      n.viewCount = Math.max(n.viewCount || 0, viewCountFromLog(n.id));
+      return n;
+    })
+    .filter(Boolean);
+  return { version: 2, posts, reports: raw.reports ?? [] };
 }
 
 export function subscribeStore(fn) {
@@ -40,23 +46,27 @@ function emit() {
 }
 
 export async function loadStore({ admin = false } = {}) {
-  const local = localStore();
+  const local = { version: 2, posts: [], reports: [], dbError: "", dbReady: false };
   if (!isSupabaseConfigured()) {
-    return { ...local, dbError: supabaseConfigError(), dbReady: false };
+    return { ...local, dbError: supabaseConfigError() };
   }
   const supabase = getSupabase();
   try {
     if (admin) {
+      const allowed = await requireAdminAccess();
+      if (!allowed) {
+        return loadStore({ admin: false });
+      }
       const [{ data: posts, error: postErr }, { data: reports, error: reportErr }] = await Promise.all([
         supabase.from("posts").select("*").order("created_at", { ascending: false }),
         supabase.from("reports").select("*").order("created_at", { ascending: false }),
       ]);
       if (postErr) throw postErr;
       if (reportErr) throw reportErr;
-      const mapped = (posts ?? []).map(rowToPost).filter(Boolean);
+      const mapped = (posts ?? []).map(rowToPost).filter(isOperationalPost);
       return {
-        version: 1,
-        posts: mergeById(mapped, seedPosts()),
+        version: 2,
+        posts: mapped,
         reports: (reports ?? []).map((r) => ({
           id: r.id,
           postId: r.post_id,
@@ -71,10 +81,10 @@ export async function loadStore({ admin = false } = {}) {
     }
     const { data, error } = await supabase.from("public_posts").select("*").order("created_at", { ascending: false });
     if (error) throw error;
-    const mapped = (data ?? []).map(rowToPost).filter(Boolean);
+    const mapped = (data ?? []).map(rowToPost).filter(isOperationalPost);
     return {
-      version: 1,
-      posts: mergeById(mapped, seedPosts().filter((p) => p.consent === "동의" && p.reviewStatus === "승인")),
+      version: 2,
+      posts: mapped,
       reports: [],
       dbError: "",
       dbReady: true,
@@ -150,7 +160,7 @@ export async function updateReview(post, { title, content, reviewStatus, reviewR
   if (!supabase) throw new Error(supabaseConfigError());
   const admin = await requireAdminAccess();
   if (!admin) throw new Error("관리자만 게시물을 검토할 수 있습니다.");
-  if (!isUuid(post.id)) throw new Error("가상 예시 글은 데이터베이스에서 검토할 수 없습니다.");
+  if (!isUuid(post.id)) throw new Error("이 게시물은 데이터베이스에서 검토할 수 없습니다.");
   const { error } = await supabase
     .from("posts")
     .update({
@@ -172,7 +182,7 @@ export async function updateReview(post, { title, content, reviewStatus, reviewR
 export async function addRemoteReport({ postId, type, body }) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());
-  if (!isUuid(postId)) throw new Error("가상 예시 글에는 신고를 저장할 수 없습니다.");
+  if (!isUuid(postId)) throw new Error("이 게시물에는 신고를 저장할 수 없습니다.");
   const { error } = await supabase.from("reports").insert({
     post_id: postId,
     type,

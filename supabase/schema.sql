@@ -496,25 +496,3 @@ grant execute on function public.submit_experience(jsonb) to anon, authenticated
 grant execute on function public.lookup_submission(text, text) to anon, authenticated;
 grant execute on function public.public_author_label(text, text, text) to anon, authenticated;
 grant execute on function public.json_text_array(jsonb, text, text) to anon, authenticated;
-
-insert into public.posts (
-  is_virtual, data_source, title, experience_type, career_field, experience_subtype,
-  related_courses, preparation_period, short_tip, content, author_name, visibility,
-  consent, review_status, tags, ai_summary, summary_source, submitter_code, created_at, updated_at
-) values (
-  true, 'seed',
-  '[가상] 국가직 9급 행정직 합격 준비 과정',
-  '합격수기', '공무원', '공무원 시험',
-  array['행정학개론', '헌법', '한국정부론'],
-  '1~2년',
-  '전공과목과 기출을 함께 반복하는 것이 가장 효율적이었습니다.',
-  E'행정학과 전공수업을 들으며 행정학 기본 개념을 정리한 뒤, 헌법과 한국사를 병행했습니다.\n\n[가상데이터] 본 게시글은 가천대학교 행정학과 P-실무프로젝트 7조 프로토타입용으로 작성된 가상 사례이며, 실제 선배·졸업생의 경험이 아닙니다.',
-  '김가천', '실명 공개', '동의', '승인',
-  array['공무원', '행정학', '헌법', '자격증'],
-  array[
-    '행정학과 전공과목을 활용하여 필기시험의 기초를 마련함.',
-    '자격증 취득과 기출 문제풀이를 병행함.',
-    '현장실습 경험을 자기소개서와 면접 준비에 활용함.'
-  ],
-  'seed-example', 'GC-SEED-P001', '2026-11-20', '2026-11-22'
-);
