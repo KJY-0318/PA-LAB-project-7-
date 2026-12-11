@@ -11,14 +11,19 @@ export function PostCard({ post }) {
   return (
     <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-accent-500 hover:shadow-md">
       <Link to={`/posts/${post.id}`} state={{ fromSearch: location.search }} className="flex flex-1 flex-col">
-        {post.coverUrl ? (
-          <img src={post.coverUrl} alt="" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-lg object-cover" />
-        ) : null}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="rounded bg-navy-900 px-2 py-0.5 text-[13px] font-medium text-white">{post.experienceType}</span>
           <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.experienceSubtype}</span>
           {post.isVirtual ? (
             <span className="rounded bg-slate-100 px-2 py-0.5 text-[13px] text-slate-600">가상 예시</span>
+          ) : null}
+          {post.photoCount > 0 ? (
+            <span className="inline-flex items-center gap-1 text-[13px] text-slate-600">
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
+                <path fill="currentColor" d="M9 4.5h6l1.2 2H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h3.8L9 4.5Zm3 11a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5Z" />
+              </svg>
+              사진 {post.photoCount}
+            </span>
           ) : null}
         </div>
         <h2 className="mt-4 line-clamp-2 text-lg font-semibold leading-snug text-navy-900">{post.title}</h2>

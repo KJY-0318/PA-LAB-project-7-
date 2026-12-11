@@ -21,6 +21,7 @@ export function PostDetailPage() {
   const [reportBody, setReportBody] = useState("");
   const [reportMsg, setReportMsg] = useState("");
   const [photos, setPhotos] = useState([]);
+  const [photoState, setPhotoState] = useState("loading");
   const [photoError, setPhotoError] = useState("");
 
   useEffect(() => {
@@ -28,8 +29,16 @@ export function PostDetailPage() {
     return watchPostMedia(
       post.id,
       null,
-      (rows) => setPhotos(rows.filter((row) => row.published && !row.revision_id)),
-      (err) => setPhotoError(err?.message || "사진을 불러오지 못했습니다."),
+      (rows) => {
+        const visible = rows.filter((row) => row.published && !row.revision_id);
+        setPhotos(visible);
+        setPhotoError("");
+        setPhotoState(visible.length ? "ready" : "empty");
+      },
+      (err) => {
+        setPhotoError(err?.message || "사진을 불러오지 못했습니다.");
+        setPhotoState((current) => (current === "ready" ? "ready" : "error"));
+      },
     );
   }, [post?.id]);
 
@@ -93,8 +102,10 @@ export function PostDetailPage() {
         </ContentSection>
       ) : null}
 
-      {photoError ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
-      <PhotoGallery photos={photos} />
+      {photoState === "loading" ? <p className="text-sm text-slate-600">사진을 불러오는 중</p> : null}
+      {photoState === "empty" ? <p className="text-sm text-slate-600">첨부된 사진이 없습니다.</p> : null}
+      {photoState === "error" ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
+      {photoState === "ready" ? <PhotoGallery photos={photos} /> : null}
 
       <ContentSection title="경험 내용">
         <PreWrap>{post.content}</PreWrap>

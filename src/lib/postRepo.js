@@ -3,7 +3,7 @@ import { isOperationalPost, normalizePost } from "../domain/post";
 import { isUuid, rowToPost } from "./postMapper";
 import { today } from "./format";
 import { requireAdminAccess } from "./authRepo";
-import { coverUrls } from "./postMedia";
+import { mediaCounts } from "./postMedia";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
 import { readJson, writeJson } from "./storage";
 
@@ -73,9 +73,9 @@ export async function loadStore({ admin = false } = {}) {
       ]);
       if (postErr) throw postErr;
       const mapped = (posts ?? []).map(rowToPost).filter(isOperationalPost);
-      const covers = await coverUrls(mapped.map((post) => post.id));
+      const counts = await mediaCounts(mapped.map((post) => post.id));
       mapped.forEach((post) => {
-        if (covers[post.id]) post.coverUrl = covers[post.id];
+        post.photoCount = counts[post.id] || 0;
       });
       const revisions = await listOpenRevisions();
       return {
@@ -91,9 +91,9 @@ export async function loadStore({ admin = false } = {}) {
     const { data, error } = await supabase.from("public_posts").select("*").order("created_at", { ascending: false });
     if (error) throw error;
     const mapped = (data ?? []).map(rowToPost).filter(isOperationalPost);
-    const covers = await coverUrls(mapped.map((post) => post.id));
+    const counts = await mediaCounts(mapped.map((post) => post.id));
     mapped.forEach((post) => {
-      if (covers[post.id]) post.coverUrl = covers[post.id];
+      post.photoCount = counts[post.id] || 0;
     });
     return {
       version: 2,
@@ -153,6 +153,7 @@ export async function listMySubmissions() {
   if (error) throw new Error(error.message);
   const rows = typeof data === "string" ? JSON.parse(data) : data;
   if (!Array.isArray(rows)) return [];
+  const counts = await mediaCounts(rows.map((row) => row.id));
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
@@ -165,6 +166,7 @@ export async function listMySubmissions() {
     editVersion: r.edit_version,
     revisionStatus: r.revision_status || "",
     revisionReason: r.revision_reason || "",
+    photoCount: counts[r.id] || 0,
   }));
 }
 

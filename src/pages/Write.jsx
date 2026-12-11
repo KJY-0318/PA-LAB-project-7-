@@ -13,7 +13,7 @@ const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py
 
 export function WritePage() {
   const { id: editId } = useParams();
-  const { submitExperience, session, authReady, canSubmit, runtimeConfig } = useApp();
+  const { submitExperience, generateAi, session, authReady, canSubmit, runtimeConfig } = useApp();
   const navigate = useNavigate();
   const [form, setForm] = useState(null);
   const [version, setVersion] = useState(1);
@@ -118,7 +118,7 @@ export function WritePage() {
       if (editId) {
       const resubmit = reviewStatus === "수정 요청" || reviewStatus === "반려" || reviewStatus === "승인";
       const message = reviewStatus === "승인"
-        ? "수정본을 검토에 제출합니다. 승인되기 전까지 현재 공개본은 유지됩니다. 공개 동의를 미동의로 바꾸면 공개본은 바로 내려갑니다."
+        ? "수정 내용이 바로 공개 페이지에 반영됩니다. 공개 동의를 미동의로 바꾸면 글은 즉시 비공개가 됩니다."
         : resubmit
           ? "수정한 내용을 다시 검토에 제출합니다."
           : "수정 내용을 저장합니다.";
@@ -130,14 +130,16 @@ export function WritePage() {
       }
       let nextVersion = version;
       let nextRevision = revisionVersion;
+      let savedStatus = reviewStatus;
       if (steps.saveBody) {
         await saveMyPost(editId, { ...form, shortTip: "", relatedCourses: form.relatedCourses || [] }, nextVersion, nextRevision);
         const fresh = await getMyPost(editId);
         nextVersion = Number(fresh.post.edit_version);
         nextRevision = fresh.revision?.version ?? null;
+        savedStatus = fresh.post.review_status;
         setVersion(nextVersion);
         setRevisionVersion(nextRevision);
-        setReviewStatus(fresh.post.review_status);
+        setReviewStatus(savedStatus);
         setBodySaved(true);
         setFormDirty(false);
       }
@@ -172,10 +174,21 @@ export function WritePage() {
           return;
         }
       }
-      const savedStatus = steps.saveBody ? "검토대기" : reviewStatus;
-      navigate(`/mypage/posts/${editId}`, {
-        state: { notice: savedStatus === "검토대기" ? "저장했습니다. 검토 상태는 검토대기입니다." : "저장했습니다." },
-      });
+      let notice = savedStatus === "승인"
+        ? "저장했습니다. 수정 내용이 공개 페이지에 반영되었습니다."
+        : savedStatus === "검토대기"
+          ? "저장했습니다. 검토 상태는 검토대기입니다."
+          : savedStatus === "비공개"
+            ? "저장했습니다. 공개 동의를 철회해 글을 비공개로 바꿨습니다."
+            : "저장했습니다.";
+      if (savedStatus === "승인" && form.aiConsent === "동의" && form.consent === "동의") {
+        try {
+          await generateAi(editId, { force: true });
+        } catch (aiErr) {
+          notice += ` AI 요약 갱신은 실패했습니다. ${aiErr?.message || ""}`;
+        }
+      }
+      navigate(`/mypage/posts/${editId}`, { state: { notice } });
       return;
     }
     const result = await submitExperience({

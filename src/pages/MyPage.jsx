@@ -99,6 +99,14 @@ export function MyPage() {
                   제출 {formatDate(p.createdAt)} · 최근 수정 {formatDate(p.updatedAt || p.createdAt)} · {p.reviewStatus}
                   {p.revisionStatus ? ` · 수정본 ${p.revisionStatus}` : ""}
                 </p>
+                {p.photoCount > 0 ? (
+                  <p className="mt-2 inline-flex items-center gap-1 text-sm text-slate-600">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
+                      <path fill="currentColor" d="M9 4.5h6l1.2 2H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h3.8L9 4.5Zm3 11a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5Z" />
+                    </svg>
+                    사진 {p.photoCount}
+                  </p>
+                ) : null}
                 {showReason && reason ? (
                   <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm leading-[1.65] text-amber-950">검토 사유: {reason}</p>
                 ) : null}

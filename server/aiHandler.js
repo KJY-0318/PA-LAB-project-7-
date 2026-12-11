@@ -61,6 +61,18 @@ async function requireAdmin(supabase) {
   if (!data) throw Object.assign(new Error("관리자만 사용할 수 있습니다."), { status: 403 });
 }
 
+async function requireAdminOrAuthor(supabase, postId) {
+  const { data, error } = await supabase.rpc("is_admin");
+  if (error) throw Object.assign(new Error(`관리자 확인 실패: ${error.message}`), { status: 403 });
+  if (data) return;
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData?.user) throw Object.assign(new Error("로그인이 필요합니다."), { status: 401 });
+  const { data: post, error: postError } = await supabase.from("posts").select("submitted_by").eq("id", postId).maybeSingle();
+  if (postError || !post || post.submitted_by !== userData.user.id) {
+    throw Object.assign(new Error("작성자 또는 관리자만 사용할 수 있습니다."), { status: 403 });
+  }
+}
+
 function eligible(post) {
   return post?.consent === "동의" && post?.review_status === "승인" && post?.ai_consent === "동의";
 }
@@ -153,8 +165,9 @@ export async function handleAiRequest(req, res) {
   try {
     const body = await readBody(req);
     const supabase = supabaseFromReq(req);
-    await requireAdmin(supabase);
     const action = body.action || "generate";
+    if (action === "generate") await requireAdminOrAuthor(supabase, body.postId);
+    else await requireAdmin(supabase);
 
     if (action === "save") {
       const tags = uniqueTags(body.tags);

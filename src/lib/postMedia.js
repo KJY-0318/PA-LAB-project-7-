@@ -53,35 +53,56 @@ async function requestSignedMedia(body) {
 
 export function watchPostMedia(postId, revisionId, onRows, onError) {
   let stopped = false;
-  async function load() {
+  let seq = 0;
+  async function load(attempt) {
+    const ticket = ++seq;
     try {
       const rows = await listPostMedia(postId, revisionId);
-      if (!stopped) onRows(rows);
+      if (stopped || ticket !== seq) return;
+      onRows(rows);
     } catch (err) {
-      if (!stopped) onError(err);
+      if (stopped || ticket !== seq) return;
+      if (attempt < 2) {
+        setTimeout(() => {
+          if (!stopped) load(attempt + 1);
+        }, 500);
+        return;
+      }
+      onError(err);
     }
   }
-  load();
-  const timer = setInterval(load, 25000);
+  load(0);
+  const timer = setInterval(() => load(0), 25000);
   return () => {
     stopped = true;
     clearInterval(timer);
   };
 }
 
-export async function listPostMedia(postId, revisionId = null) {
-  if (!postId) return [];
-  return requestSignedMedia({ kind: "post", postId, revisionId });
+function missingSignedUrl(items) {
+  return items.length > 0 && items.every((row) => !row.url);
 }
 
-export async function coverUrls(ids) {
-  if (!ids?.length) return {};
-  try {
-    const items = await requestSignedMedia({ kind: "covers", ids });
-    return Object.fromEntries(items.map((row) => [row.post_id, row.url || ""]));
-  } catch {
-    return {};
+export async function listPostMedia(postId, revisionId = null) {
+  if (!postId) return [];
+  const items = await requestSignedMedia({ kind: "post", postId, revisionId });
+  if (missingSignedUrl(items)) throw new Error("사진 주소가 비어 있습니다.");
+  return items;
+}
+
+export async function mediaCounts(ids) {
+  const supabase = getSupabase();
+  const unique = [...new Set((ids || []).filter(Boolean))];
+  if (!supabase || !unique.length) return {};
+  const counts = {};
+  for (let index = 0; index < unique.length; index += 100) {
+    const slice = unique.slice(index, index + 100);
+    const { data, error } = await supabase.rpc("list_media_counts", { p_ids: slice });
+    if (error) return counts;
+    const rows = typeof data === "string" ? JSON.parse(data) : data;
+    for (const row of rows || []) counts[row.post_id] = Number(row.count) || 0;
   }
+  return counts;
 }
 
 export const CLEANUP_PENDING_MESSAGE = "게시글이 삭제되었습니다. 첨부 사진은 정리 대기 중입니다.";
