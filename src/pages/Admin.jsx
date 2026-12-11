@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { REVIEW_STATUSES } from "../data/constants";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote } from "../lib/postMedia";
+import { adminDeleteComment, listAdminComments } from "../lib/commentRepo";
 import { displayAuthor, formatDate, formatDateTime, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
 
@@ -31,13 +32,15 @@ function CountLink({ to, label, value, active, warn }) {
 export function AdminPage() {
   const { store, batchAi, refresh, resolveReport, runtimeConfig, setTestMode } = useApp();
   const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "inbox" ? "inbox" : "posts";
+  const view = ["inbox", "comments"].includes(params.get("view")) ? params.get("view") : "posts";
   const status = REVIEW_STATUSES.includes(params.get("status")) ? params.get("status") : "전체";
   const aiFilter = params.get("ai") || "전체";
   const reportStatus = params.get("rs") || "미처리";
   const reportType = params.get("rt") || "전체";
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [comments, setComments] = useState([]);
+  const [commentsError, setCommentsError] = useState("");
 
   function patch(next) {
     const merged = {
@@ -84,6 +87,40 @@ export function AdminPage() {
   const batchTargets = store.posts
     .filter((p) => p.consent === "동의" && p.reviewStatus === "승인" && p.aiConsent === "동의" && (p.aiStatus === "none" || p.aiStatus === "failed"))
     .slice(0, 10);
+
+  useEffect(() => {
+    if (view !== "comments") return undefined;
+    let cancelled = false;
+    listAdminComments()
+      .then((rows) => {
+        if (!cancelled) {
+          setComments(rows);
+          setCommentsError("");
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setCommentsError(err?.message || "댓글을 불러오지 못했습니다.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view]);
+
+  async function removeComment(id) {
+    if (!window.confirm("이 댓글을 삭제할까요? 달린 답글은 남습니다.")) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await adminDeleteComment(id);
+      setComments((rows) => rows.map((row) => (row.id === id ? { ...row, deleted: true, body: null } : row)));
+      await refresh(true);
+      setMsg("댓글을 삭제했습니다.");
+    } catch (err) {
+      setMsg(err?.message || "댓글을 삭제하지 못했습니다.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function runBatch() {
     if (!batchTargets.length) return;
@@ -190,9 +227,44 @@ export function AdminPage() {
         <button type="button" onClick={() => patch({ view: "inbox", rs: "미처리", rt: "전체" })} className={`rounded-full px-3 py-1.5 text-[15px] ${view === "inbox" ? "bg-navy-900 text-white" : "bg-white ring-1 ring-slate-200"}`}>
           신고·이용자 요청 {openReports.length ? `(${openReports.length})` : ""}
         </button>
+        <button type="button" onClick={() => patch({ view: "comments" })} className={`rounded-full px-3 py-1.5 text-[15px] ${view === "comments" ? "bg-navy-900 text-white" : "bg-white ring-1 ring-slate-200"}`}>
+          댓글
+        </button>
       </div>
 
-      {view === "posts" ? (
+      {view === "comments" ? (
+        <ul className="mt-4 space-y-2">
+          {commentsError ? (
+            <li className="rounded-xl border border-red-200 bg-red-50 px-6 py-8 text-center text-base text-red-800">{commentsError}</li>
+          ) : comments.length === 0 ? (
+            <li className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-base text-slate-600">등록된 댓글이 없습니다.</li>
+          ) : (
+            comments.map((row) => (
+              <li key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="text-lg font-semibold text-navy-900">{row.post_title || "연결된 게시글"}</p>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[13px] text-slate-700">
+                    {row.deleted ? "삭제됨" : row.is_private ? "비공개" : "공개"}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-slate-600">
+                  {row.author_label || "회원"} · {formatDateTime(row.created_at)}
+                  {row.parent_id ? " · 답글" : " · 댓글"}
+                </p>
+                <p className="mt-3 whitespace-pre-wrap text-base leading-[1.65] text-slate-800">{row.deleted ? "삭제된 댓글입니다." : row.body}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to={`/admin/posts/${row.post_id}`} className="rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white">게시글 검토</Link>
+                  {row.deleted ? null : (
+                    <button type="button" disabled={busy} onClick={() => removeComment(row.id)} className="rounded-md border border-slate-300 px-3 py-2 text-[15px] disabled:opacity-40">
+                      댓글 삭제
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))
+          )}
+        </ul>
+      ) : view === "posts" ? (
         <>
           <div className="mt-4 flex flex-wrap gap-2">
             {["전체", ...REVIEW_STATUSES].map((s) => (
@@ -288,7 +360,7 @@ export function AdminPage() {
                   <li key={r.id} className="rounded-xl border border-slate-200 bg-white p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-medium text-accent-600">{r.type}</p>
+                        <p className="text-sm font-medium text-accent-600">{r.commentId ? `댓글 · ${r.type}` : r.type}</p>
                         <p className="mt-1 text-lg font-semibold text-navy-900">{post?.title || "연결된 게시글을 찾을 수 없습니다"}</p>
                       </div>
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[13px] text-slate-700">{r.status}</span>

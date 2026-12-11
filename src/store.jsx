@@ -55,6 +55,7 @@ export function StoreProvider({ children }) {
               ...p,
               viewCount: stats.viewCount ?? p.viewCount,
               likeCount: stats.likeCount ?? p.likeCount,
+              commentCount: stats.commentCount ?? p.commentCount,
             }
           : p
       ),
@@ -126,6 +127,9 @@ export function StoreProvider({ children }) {
       bookmarked: (postId) => hasBookmarked(viewerId, postId, engagement),
       myBookmarkIds: userBookmarks(viewerId, engagement).map((x) => x.postId),
       refresh,
+      patchCommentCount(postId, commentCount) {
+        patchPostStats(postId, { commentCount });
+      },
       async recordView(post, { adminReview = false } = {}) {
         if (adminReview || !isPublicPost(post) || !isUuid(post.id)) return { counted: false };
         try {
@@ -157,7 +161,9 @@ export function StoreProvider({ children }) {
       },
       async generateAi(postId, opts) {
         const { generatePostAi } = await import("./lib/aiApi");
-        return generatePostAi(postId, opts);
+        const result = await generatePostAi(postId, opts);
+        await refresh(session?.role === "admin");
+        return result;
       },
       async saveAi(postId, payload) {
         const { savePostAi } = await import("./lib/aiApi");

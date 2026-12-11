@@ -13,7 +13,7 @@ const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py
 
 export function WritePage() {
   const { id: editId } = useParams();
-  const { submitExperience, generateAi, session, authReady, canSubmit, runtimeConfig } = useApp();
+  const { submitExperience, generateAi, refresh, session, authReady, canSubmit, runtimeConfig } = useApp();
   const navigate = useNavigate();
   const [form, setForm] = useState(null);
   const [version, setVersion] = useState(1);
@@ -161,6 +161,7 @@ export function WritePage() {
         }
         if (synced?.cleanupPending) {
           setPendingCleanup(synced.paths || []);
+          await refresh();
           setError(`본문과 사진 목록은 저장되었습니다. 빼낸 사진 파일은 아직 남아 있습니다. ${synced.cleanupError || ""}`.trim());
           return;
         }
@@ -181,6 +182,7 @@ export function WritePage() {
           : savedStatus === "비공개"
             ? "저장했습니다. 공개 동의를 철회해 글을 비공개로 바꿨습니다."
             : "저장했습니다.";
+      await refresh();
       if (savedStatus === "승인" && form.aiConsent === "동의" && form.consent === "동의") {
         try {
           await generateAi(editId, { force: true });

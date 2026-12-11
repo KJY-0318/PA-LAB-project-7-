@@ -53,6 +53,7 @@ export function PostCard({ post }) {
           compact
           views={app.viewsOf(post)}
           likes={app.likesOf(post.id)}
+          comments={post.commentCount || 0}
           liked={app.liked(post.id)}
           bookmarked={app.bookmarked(post.id)}
           onLike={() => app.toggleLike(post.id)}

@@ -38,6 +38,7 @@ export function rowToPost(row) {
     editVersion: row.edit_version,
     viewCount: row.view_count,
     likeCount: row.like_count,
+    commentCount: row.comment_count,
     isVirtual: row.is_virtual,
     dataSource: row.data_source,
   });

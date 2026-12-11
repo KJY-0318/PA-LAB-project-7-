@@ -3,6 +3,7 @@ import { isOperationalPost, normalizePost } from "../domain/post";
 import { isUuid, rowToPost } from "./postMapper";
 import { today } from "./format";
 import { requireAdminAccess } from "./authRepo";
+import { commentCounts } from "./commentRepo";
 import { mediaCounts } from "./postMedia";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
 import { readJson, writeJson } from "./storage";
@@ -48,6 +49,7 @@ function mapReport(r) {
   return {
     id: r.id,
     postId: r.post_id,
+    commentId: r.comment_id || null,
     type: r.type || "오류 신고",
     body: r.body || "",
     status: r.status || "미처리",
@@ -73,9 +75,13 @@ export async function loadStore({ admin = false } = {}) {
       ]);
       if (postErr) throw postErr;
       const mapped = (posts ?? []).map(rowToPost).filter(isOperationalPost);
-      const counts = await mediaCounts(mapped.map((post) => post.id));
+      const [counts, comments] = await Promise.all([
+        mediaCounts(mapped.map((post) => post.id)),
+        commentCounts(mapped.map((post) => post.id)),
+      ]);
       mapped.forEach((post) => {
         post.photoCount = counts[post.id] || 0;
+        post.commentCount = comments[post.id] ?? post.commentCount ?? 0;
       });
       const revisions = await listOpenRevisions();
       return {
@@ -91,9 +97,13 @@ export async function loadStore({ admin = false } = {}) {
     const { data, error } = await supabase.from("public_posts").select("*").order("created_at", { ascending: false });
     if (error) throw error;
     const mapped = (data ?? []).map(rowToPost).filter(isOperationalPost);
-    const counts = await mediaCounts(mapped.map((post) => post.id));
+    const [counts, comments] = await Promise.all([
+      mediaCounts(mapped.map((post) => post.id)),
+      commentCounts(mapped.map((post) => post.id)),
+    ]);
     mapped.forEach((post) => {
       post.photoCount = counts[post.id] || 0;
+      post.commentCount = comments[post.id] ?? post.commentCount ?? 0;
     });
     return {
       version: 2,
@@ -153,7 +163,10 @@ export async function listMySubmissions() {
   if (error) throw new Error(error.message);
   const rows = typeof data === "string" ? JSON.parse(data) : data;
   if (!Array.isArray(rows)) return [];
-  const counts = await mediaCounts(rows.map((row) => row.id));
+  const [counts, comments] = await Promise.all([
+    mediaCounts(rows.map((row) => row.id)),
+    commentCounts(rows.map((row) => row.id)),
+  ]);
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
@@ -167,6 +180,7 @@ export async function listMySubmissions() {
     revisionStatus: r.revision_status || "",
     revisionReason: r.revision_reason || "",
     photoCount: counts[r.id] || 0,
+    commentCount: comments[r.id] || 0,
   }));
 }
 
@@ -328,16 +342,19 @@ export async function updateReview(post, patch) {
   });
 }
 
-export async function addRemoteReport({ postId, type, body }) {
+export async function addRemoteReport({ postId, commentId = null, type, body }) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());
   if (!isUuid(postId)) throw new Error("이 게시물에는 신고를 저장할 수 없습니다.");
-  const { error } = await supabase.from("reports").insert({
+  if (commentId && !isUuid(commentId)) throw new Error("이 댓글에는 신고를 저장할 수 없습니다.");
+  const row = {
     post_id: postId,
     type,
     body,
     status: "미처리",
-  });
+  };
+  if (commentId) row.comment_id = commentId;
+  const { error } = await supabase.from("reports").insert(row);
   if (error) throw new Error(error.message);
 }
 

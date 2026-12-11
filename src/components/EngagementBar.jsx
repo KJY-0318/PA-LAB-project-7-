@@ -3,6 +3,7 @@ import { BookmarkIcon, EyeIcon, HeartIcon } from "./Icons";
 export function EngagementBar({
   views,
   likes,
+  comments = 0,
   liked,
   bookmarked,
   onLike,
@@ -29,6 +30,12 @@ export function EngagementBar({
         <HeartIcon filled={liked} />
         <span>{likes}</span>
       </button>
+      <span className="inline-flex items-center gap-1" title="댓글">
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
+          <path fill="currentColor" d="M5 5.5h14a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H9.2L5 20.2V5.5Z" />
+        </svg>
+        <span>{comments}</span>
+      </span>
       <button
         type="button"
         onClick={(e) => {

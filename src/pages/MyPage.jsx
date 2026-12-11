@@ -9,7 +9,7 @@ import { useApp } from "../store";
 const FILTERS = ["전체", "검토대기", "승인", "수정 요청", "반려", "비공개"];
 
 export function MyPage() {
-  const { session, authReady, isAdmin } = useApp();
+  const { session, authReady, isAdmin, refresh } = useApp();
   const location = useLocation();
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
@@ -99,6 +99,7 @@ export function MyPage() {
                 <p className="mt-2 text-sm text-slate-600">
                   제출 {formatDate(p.createdAt)} · 최근 수정 {formatDate(p.updatedAt || p.createdAt)} · {p.reviewStatus}
                 </p>
+                <p className="mt-2 text-sm text-slate-600">댓글 {p.commentCount || 0}</p>
                 {p.photoCount > 0 ? (
                   <p className="mt-2 inline-flex items-center gap-1 text-sm text-slate-600">
                     <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
@@ -121,6 +122,7 @@ export function MyPage() {
                     onConfirm={async (reason) => {
                       const deleted = await deletePostRemote(p.id, p.editVersion, reason);
                       setRows((current) => current.filter((row) => row.id !== p.id));
+                      await refresh();
                       setNotice(deleted.cleanupPending ? CLEANUP_PENDING_MESSAGE : "게시글을 삭제했습니다. 목록과 상태별 건수에서 빠졌습니다.");
                     }}
                   />

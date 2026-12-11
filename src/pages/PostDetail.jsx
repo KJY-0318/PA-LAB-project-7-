@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { CommentSection } from "../components/CommentSection";
 import { ContentSection, PreWrap } from "../components/ContentSection";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { watchPostMedia } from "../lib/postMedia";
@@ -77,6 +78,7 @@ export function PostDetailPage() {
           <EngagementBar
             views={app.viewsOf(post)}
             likes={app.likesOf(post.id)}
+            comments={post.commentCount || 0}
             liked={app.liked(post.id)}
             bookmarked={app.bookmarked(post.id)}
             onLike={() => app.toggleLike(post.id)}
@@ -153,6 +155,8 @@ export function PostDetailPage() {
           </ul>
         </ContentSection>
       ) : null}
+
+      <CommentSection postId={post.id} onCount={(count) => app.patchCommentCount(post.id, count)} />
 
       <form
         className="space-y-2 rounded-xl border border-slate-200 bg-white p-5"
