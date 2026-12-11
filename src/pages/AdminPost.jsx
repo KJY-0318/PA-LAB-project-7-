@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ContentSection } from "../components/ContentSection";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
-import { deletePostRemote, listPostMedia } from "../lib/postMedia";
+import { CLEANUP_PENDING_MESSAGE, deletePostRemote, listPostMedia } from "../lib/postMedia";
 import { REVIEW_STATUSES } from "../data/constants";
 import { displayAuthor, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
@@ -14,6 +14,8 @@ export function AdminPostPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { store, savePost, generateAi, saveAi, refresh } = useApp();
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   const post = store.posts.find((p) => p.id === id);
   const relatedReports = (store.reports || []).filter((r) => r.postId === id);
   const [status, setStatus] = useState(post?.reviewStatus ?? "검토대기");
@@ -28,6 +30,10 @@ export function AdminPostPage() {
   const [msg, setMsg] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [photos, setPhotos] = useState([]);
+
+  useEffect(() => {
+    refreshRef.current(true);
+  }, [id]);
 
   useEffect(() => {
     if (!post) return;
@@ -102,6 +108,7 @@ export function AdminPostPage() {
         }
       }
     } catch (e) {
+      if (e?.code === "conflict") await refresh(true);
       setMsg(e?.message || "저장에 실패했습니다.");
     }
   }
@@ -149,9 +156,9 @@ export function AdminPostPage() {
         title={post.title}
         requireReason
         onConfirm={async (deleteReason) => {
-          await deletePostRemote(post.id, post.editVersion, deleteReason);
+          const deleted = await deletePostRemote(post.id, post.editVersion, deleteReason);
           await refresh(true);
-          navigate("/admin");
+          navigate("/admin", { state: { notice: deleted.cleanupPending ? CLEANUP_PENDING_MESSAGE : "게시글을 삭제했습니다." } });
         }}
       />
 

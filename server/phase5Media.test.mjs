@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { canDeletePost, photoAcceptError, sniffImageMime, visibleMedia } from "../src/lib/mediaRules.js";
-import { SERVICE_ROLE_ENV, confirmedCleanupPaths, removedPaths } from "./mediaCleanup.js";
+import { SERVICE_ROLE_ENV, confirmedCleanupPaths, removedPaths, storageObjectMissing } from "./mediaCleanup.js";
 
 assert.equal(sniffImageMime(Uint8Array.from([0xff, 0xd8, 0xff, 0x00])), "image/jpeg");
 assert.equal(sniffImageMime(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
@@ -38,6 +38,8 @@ assert.deepEqual(removedPaths([{ name: "p/a.jpg" }, { path: "p/b.jpg" }, {}]), [
 assert.deepEqual(confirmedCleanupPaths(["a", "b"], [], ["a", "b"]), []);
 assert.deepEqual(confirmedCleanupPaths(["a", "b"], [], []), ["a", "b"]);
 assert.deepEqual(confirmedCleanupPaths(["a", "b"], [{ name: "a" }], ["b"]), ["a"]);
+assert.equal(storageObjectMissing({ message: "Object not found", statusCode: 404 }), true);
+assert.equal(storageObjectMissing({ message: "permission denied" }), false);
 
 const sql = readFileSync(new URL("../supabase/phase5-post-media-delete.sql", import.meta.url), "utf8");
 const rollback = readFileSync(new URL("../supabase/phase5-post-media-delete-rollback.sql", import.meta.url), "utf8");

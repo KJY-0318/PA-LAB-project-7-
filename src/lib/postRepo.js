@@ -68,7 +68,7 @@ export async function loadStore({ admin = false } = {}) {
         return loadStore({ admin: false });
       }
       const [{ data: posts, error: postErr }, reportRes] = await Promise.all([
-        supabase.from("posts").select("*").order("created_at", { ascending: false }),
+        supabase.from("posts").select("*, edit_version").order("created_at", { ascending: false }),
         supabase.from("reports").select("*").order("created_at", { ascending: false }),
       ]);
       if (postErr) throw postErr;
@@ -233,7 +233,14 @@ export async function decidePostRevision(id, status, reason, version) {
   });
   if (error) throw new Error(error.message);
   const payload = typeof data === "string" ? JSON.parse(data) : data;
-  if (!payload?.ok) throw new Error(payload?.code === "reason" ? "사유를 입력해 주세요." : "검토를 저장하지 못했습니다.");
+  if (!payload?.ok) {
+    if (payload?.code === "conflict") {
+      const conflict = new Error("다른 수정이 먼저 저장되었습니다. 다시 열어 주세요.");
+      conflict.code = "conflict";
+      throw conflict;
+    }
+    throw new Error(payload?.code === "reason" ? "사유를 입력해 주세요." : "검토를 저장하지 못했습니다.");
+  }
   return payload;
 }
 
@@ -263,30 +270,55 @@ export async function lookupSubmission(code, token) {
   };
 }
 
+function sameText(left, right) {
+  return String(left ?? "") === String(right ?? "");
+}
+
+function conflictError() {
+  const error = new Error("다른 수정이 먼저 저장되었습니다. 다시 열어 주세요.");
+  error.code = "conflict";
+  return error;
+}
+
 export async function updateReview(post, patch) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());
   const admin = await requireAdminAccess();
   if (!admin) throw new Error("관리자만 게시물을 검토할 수 있습니다.");
   if (!isUuid(post.id)) throw new Error("이 게시물은 데이터베이스에서 검토할 수 없습니다.");
-  const version = Number(post.editVersion);
-  let query = supabase
+  const screenVersion = Number(post.editVersion);
+  if (!Number.isInteger(screenVersion)) throw new Error("버전 정보를 불러오지 못했습니다. 다시 열어 주세요.");
+  const current = await supabase.from("posts").select("edit_version, review_status").eq("id", post.id).maybeSingle();
+  if (current.error) throw new Error(current.error.message);
+  if (!current.data) throw new Error("게시글을 찾지 못했습니다.");
+  const latest = Number(current.data.edit_version);
+  if (!Number.isInteger(latest)) throw new Error("버전 정보를 불러오지 못했습니다. 다시 열어 주세요.");
+  if (latest !== screenVersion) throw conflictError();
+  const changes = {
+    review_status: patch.reviewStatus,
+    review_reason: patch.reviewReason ?? "",
+    reviewed_at: today(),
+  };
+  if (!sameText(patch.title, post.title)) changes.title = patch.title;
+  if (!sameText(patch.content, post.content)) changes.content = patch.content;
+  if (!sameText(patch.preparationProcess, post.preparationProcess)) changes.preparation_process = patch.preparationProcess ?? "";
+  if (!sameText(patch.difficulties, post.difficulties)) changes.difficulties = patch.difficulties ?? "";
+  if (!sameText(patch.adviceToJuniors, post.adviceToJuniors)) changes.advice_to_juniors = patch.adviceToJuniors ?? "";
+  const updated = await supabase
     .from("posts")
-    .update({
-      title: patch.title,
-      content: patch.content,
-      preparation_process: patch.preparationProcess ?? post.preparationProcess ?? "",
-      difficulties: patch.difficulties ?? post.difficulties ?? "",
-      advice_to_juniors: patch.adviceToJuniors ?? post.adviceToJuniors ?? "",
-      review_status: patch.reviewStatus,
-      review_reason: patch.reviewReason ?? "",
-      reviewed_at: today(),
-    })
-    .eq("id", post.id);
-  if (Number.isInteger(version)) query = query.eq("edit_version", version);
-  const { data, error } = await query.select("id");
-  if (error) throw new Error(error.message);
-  if (!data?.length) throw new Error("다른 수정이 먼저 저장되었습니다. 다시 열어 주세요.");
+    .update(changes)
+    .eq("id", post.id)
+    .eq("edit_version", latest)
+    .select("id, review_status, edit_version");
+  if (updated.error) throw new Error(updated.error.message);
+  if (!updated.data?.length) {
+    const again = await supabase.from("posts").select("edit_version, review_status, review_reason").eq("id", post.id).maybeSingle();
+    if (again.error) throw new Error(again.error.message);
+    if (Number(again.data?.edit_version) !== latest) throw conflictError();
+    if (!(again.data?.review_status === patch.reviewStatus && sameText(again.data?.review_reason, patch.reviewReason ?? ""))) {
+      throw new Error("검토 상태를 저장하지 못했습니다. 다시 열어 주세요.");
+    }
+  }
   await supabase.from("review_history").insert({
     post_id: post.id,
     status: patch.reviewStatus,

@@ -58,6 +58,8 @@ export async function coverUrls(ids) {
   return Object.fromEntries(items.map((row) => [row.post_id, row.url || ""]));
 }
 
+export const CLEANUP_PENDING_MESSAGE = "게시글이 삭제되었습니다. 첨부 사진은 정리 대기 중입니다.";
+
 async function removePaths(paths) {
   const supabase = getSupabase();
   const list = (paths || []).filter(Boolean);
@@ -96,9 +98,19 @@ export async function deletePostRemote(id, version, reason) {
   if (!payload?.ok) {
     throw new Error(payload?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "게시글을 삭제할 수 없습니다.");
   }
-  const paths = Array.isArray(payload.paths) ? payload.paths : [];
-  if (paths.length) await removePaths(paths);
-  return payload;
+  const paths = Array.isArray(payload.paths) ? payload.paths.filter(Boolean) : [];
+  if (!paths.length) return { ...payload, cleanupPending: false };
+  try {
+    await removePaths(paths);
+    return { ...payload, cleanupPending: false };
+  } catch {
+    try {
+      await removePaths(paths);
+      return { ...payload, cleanupPending: false };
+    } catch {
+      return { ...payload, cleanupPending: true };
+    }
+  }
 }
 
 export async function syncPostPhotos(postId, items, { version, revisionVersion = null, onProgress }) {

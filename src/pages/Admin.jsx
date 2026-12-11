@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { REVIEW_STATUSES } from "../data/constants";
-import { deletePostRemote } from "../lib/postMedia";
+import { CLEANUP_PENDING_MESSAGE, deletePostRemote } from "../lib/postMedia";
 import { displayAuthor, formatDate, formatDateTime, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
 
@@ -254,8 +254,8 @@ export function AdminPage() {
                     title={p.title}
                     requireReason
                     onConfirm={async (reason) => {
-                      await deletePostRemote(p.id, p.editVersion, reason);
-                      setMsg("게시글을 삭제했습니다.");
+                      const deleted = await deletePostRemote(p.id, p.editVersion, reason);
+                      setMsg(deleted.cleanupPending ? CLEANUP_PENDING_MESSAGE : "게시글을 삭제했습니다.");
                       await refresh(true);
                     }}
                   />

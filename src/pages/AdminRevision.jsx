@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { listPostMedia } from "../lib/postMedia";
@@ -28,6 +28,8 @@ function asDraft(body) {
 export function AdminRevisionPage() {
   const { id } = useParams();
   const { store, decideRevision, generateAi, refresh } = useApp();
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   const revision = (store.revisions || []).find((item) => item.id === id);
   const post = store.posts.find((item) => item.id === revision?.post_id);
   const [reason, setReason] = useState("");
@@ -35,6 +37,10 @@ export function AdminRevisionPage() {
   const [busy, setBusy] = useState(false);
   const [publishedPhotos, setPublishedPhotos] = useState([]);
   const [draftPhotos, setDraftPhotos] = useState([]);
+
+  useEffect(() => {
+    refreshRef.current(true);
+  }, [id]);
 
   useEffect(() => {
     if (!revision?.post_id) return undefined;
@@ -89,6 +95,7 @@ export function AdminRevisionPage() {
         setMsg("승인했습니다. AI 활용에 동의하지 않아 요약은 만들지 않습니다.");
       }
     } catch (err) {
+      if (err?.code === "conflict") await refresh(true);
       setMsg(err?.message || "저장하지 못했습니다.");
     } finally {
       setBusy(false);

@@ -4,7 +4,7 @@ import { ContentSection, PreWrap } from "../components/ContentSection";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { formatDate } from "../lib/format";
-import { deletePostRemote, listPostMedia } from "../lib/postMedia";
+import { CLEANUP_PENDING_MESSAGE, deletePostRemote, listPostMedia } from "../lib/postMedia";
 import { getMyPost } from "../lib/postRepo";
 import { useApp } from "../store";
 
@@ -74,8 +74,8 @@ export function MyPostPage() {
           title={post.title}
           requireReason={isAdmin}
           onConfirm={async (reason) => {
-            await deletePostRemote(post.id, post.edit_version, reason);
-            navigate("/mypage", { state: { notice: "게시글을 삭제했습니다." } });
+            const deleted = await deletePostRemote(post.id, post.edit_version, reason);
+            navigate("/mypage", { state: { notice: deleted.cleanupPending ? CLEANUP_PENDING_MESSAGE : "게시글을 삭제했습니다." } });
           }}
         />
       </div>
