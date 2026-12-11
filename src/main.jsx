@@ -7,6 +7,8 @@ const adminPath = window.location.pathname;
 if (adminPath === "/admin" || adminPath.startsWith("/admin/")) {
   const rest = adminPath === "/admin" ? "" : adminPath.slice("/admin".length);
   window.location.replace(`${window.location.origin}/#/admin${rest}${window.location.search}`);
+} else if (adminPath === "/login" || adminPath.startsWith("/login/")) {
+  window.location.replace(`${window.location.origin}/#${adminPath}${window.location.search}`);
 }
 
 const root = document.getElementById("root");

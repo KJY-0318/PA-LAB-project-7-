@@ -1,6 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { isPublicPost } from "./domain/post";
-import { getSession, initAuth, isAdminSession, requireAdminAccess, signOut as authSignOut, subscribeAuth } from "./lib/authRepo";
+import {
+  getRuntimeConfig,
+  getSession,
+  initAuth,
+  isAdminSession,
+  loadRuntimeConfig,
+  requireAdminAccess,
+  setTestMode as saveTestMode,
+  signOut as authSignOut,
+  subscribeAuth,
+} from "./lib/authRepo";
 import { listPublicLikesRemote, recordPublicViewRemote, togglePublicLikeRemote } from "./lib/engagementApi";
 import {
   getViewerId,
@@ -22,6 +32,7 @@ export function StoreProvider({ children }) {
   const [store, setStore] = useState({ posts: [], reports: [], dbError: "", reportsError: "", dbReady: false });
   const [session, setSession] = useState(() => getSession());
   const [authReady, setAuthReady] = useState(false);
+  const [runtimeConfig, setRuntimeConfig] = useState(() => getRuntimeConfig());
   const [engagement, setEngagement] = useState(() => loadEngagement());
 
   async function refresh(admin = session?.role === "admin") {
@@ -53,6 +64,7 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     initAuth().then((s) => {
       setSession(s);
+      setRuntimeConfig(getRuntimeConfig());
       setAuthReady(true);
     });
     return subscribeAuth(() => setSession(getSession()));
@@ -77,8 +89,25 @@ export function StoreProvider({ children }) {
       store,
       session,
       authReady,
+      runtimeConfig,
       isAdmin: isAdminSession(session),
+      isGuest: Boolean(session?.isGuest),
+      isSchoolMember: Boolean(session?.isSchoolMember),
+      canSubmit: Boolean(
+        session?.userId &&
+          (isAdminSession(session) || session.isSchoolMember || (session.isGuest && runtimeConfig.testMode))
+      ),
       verifyAdmin: requireAdminAccess,
+      async reloadRuntimeConfig() {
+        const next = await loadRuntimeConfig();
+        setRuntimeConfig({ ...next });
+        return next;
+      },
+      async setTestMode(enabled) {
+        const on = await saveTestMode(enabled);
+        setRuntimeConfig({ ...getRuntimeConfig() });
+        return on;
+      },
       viewerId,
       async signOut() {
         await authSignOut();
@@ -146,7 +175,7 @@ export function StoreProvider({ children }) {
         await refresh(true);
       },
     };
-  }, [store, session, authReady, engagement]);
+  }, [store, session, authReady, engagement, runtimeConfig]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

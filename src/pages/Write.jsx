@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY_OPTIONS } from "../data/constants";
 import { buildSummary, subtypesFor } from "../domain/post";
 import { displayAuthor } from "../lib/format";
@@ -8,7 +8,7 @@ import { useApp } from "../store";
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
 
 export function WritePage() {
-  const { submitExperience } = useApp();
+  const { submitExperience, session, authReady, canSubmit, runtimeConfig } = useApp();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     title: "",
@@ -71,9 +71,36 @@ export function WritePage() {
     }
   }
 
+  if (authReady && !canSubmit) {
+    return (
+      <section className="mx-auto max-w-lg px-4 py-12">
+        <h1 className="text-2xl font-bold text-navy-950">경험정보 등록</h1>
+        <p className="mt-3 text-base leading-[1.65] text-slate-600">
+          {session?.isGuest
+            ? "테스트 모드가 꺼져 있어 게스트는 새 글을 등록할 수 없습니다. 가천대학교 계정으로 로그인해 주세요."
+            : "경험정보를 등록하려면 가천대학교 계정으로 로그인해야 합니다."}
+        </p>
+        <div className="mt-6 flex flex-col gap-3">
+          <Link to="/login" state={{ from: "/register" }} className="rounded-lg bg-navy-900 px-4 py-2.5 text-center text-[15px] text-white">
+            학교 계정으로 로그인
+          </Link>
+          {runtimeConfig?.testMode && !session?.userId ? (
+            <Link to="/login" state={{ from: "/register" }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-center text-[15px] text-navy-900">
+              회원가입 없이 체험하기
+            </Link>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="mx-auto max-w-3xl px-4 py-8">
-      <p className="text-sm leading-[1.6] text-slate-600">로그인 없이 등록할 수 있습니다. 학번·연락처는 받지 않습니다. 제출 후 접수번호와 확인 토큰을 보관하세요.</p>
+      <p className="text-sm leading-[1.6] text-slate-600">
+        {session?.isGuest
+          ? "게스트로 등록합니다. 로그아웃하거나 브라우저 데이터를 삭제하면 이 계정에 다시 접근하지 못할 수 있습니다. 학번·연락처는 받지 않습니다."
+          : "가천대학교 인증 회원으로 등록합니다. 학번·연락처는 받지 않습니다. 제출 후 접수번호와 확인 토큰을 보관하세요."}
+      </p>
       <h1 className="mt-2 text-2xl font-bold text-navy-950">경험정보 등록</h1>
       <form className="mt-6 space-y-5" onSubmit={submit}>
         <label className="block text-sm font-medium text-navy-900">

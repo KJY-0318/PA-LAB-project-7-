@@ -8,8 +8,9 @@ const navClass = ({ isActive }) =>
   }`;
 
 export function Layout() {
-  const { isAdmin, session, signOut, store } = useApp();
+  const { isAdmin, isGuest, session, signOut, store, runtimeConfig } = useApp();
   const navigate = useNavigate();
+  const testMode = Boolean(runtimeConfig?.testMode);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -36,6 +37,9 @@ export function Layout() {
             </NavLink>
             {isAdmin ? (
               <>
+                <NavLink to="/mypage" className={navClass}>
+                  마이페이지
+                </NavLink>
                 <NavLink to="/admin" className={navClass}>
                   관리자 페이지
                 </NavLink>
@@ -51,10 +55,37 @@ export function Layout() {
                   로그아웃
                 </button>
               </>
+            ) : session?.userId ? (
+              <>
+                {isGuest ? <span className="px-2 text-[13px] text-slate-200">게스트</span> : null}
+                <NavLink to="/mypage" className={navClass}>
+                  마이페이지
+                </NavLink>
+                <button
+                  type="button"
+                  className="rounded-md px-3 py-2 text-[15px] text-slate-100 hover:bg-white/10 sm:text-base"
+                  onClick={async () => {
+                    await signOut();
+                    navigate("/");
+                  }}
+                >
+                  로그아웃
+                </button>
+              </>
             ) : (
-              <NavLink to="/login" state={{ intent: "admin", from: "/admin" }} className={navClass}>
-                관리자 페이지
-              </NavLink>
+              <>
+                <NavLink to="/login" className={navClass}>
+                  로그인
+                </NavLink>
+                <NavLink to="/login/admin" state={{ intent: "admin", from: "/admin" }} className={navClass}>
+                  관리자 로그인
+                </NavLink>
+                {testMode ? (
+                  <NavLink to="/login" state={{ from: "/register" }} className={navClass}>
+                    체험하기
+                  </NavLink>
+                ) : null}
+              </>
             )}
           </nav>
         </div>
@@ -107,7 +138,7 @@ export function AdminGuard({ children }) {
     );
   }
   if (!allowed || !isAdmin) {
-    return <Navigate to="/login" replace state={{ intent: "admin", from: `${location.pathname}${location.search}` }} />;
+    return <Navigate to="/login/admin" replace state={{ intent: "admin", from: `${location.pathname}${location.search}` }} />;
   }
   return children;
 }

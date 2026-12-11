@@ -134,6 +134,24 @@ export async function submitExperience(form) {
   return payload;
 }
 
+export async function listMySubmissions() {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error(supabaseConfigError());
+  const { data, error } = await supabase.rpc("list_my_submissions");
+  if (error) throw new Error(error.message);
+  const rows = typeof data === "string" ? JSON.parse(data) : data;
+  if (!Array.isArray(rows)) return [];
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    createdAt: r.created_at,
+    reviewStatus: r.review_status,
+    reviewReason: r.review_reason,
+    consent: r.consent,
+    experienceType: r.experience_type,
+  }));
+}
+
 export async function lookupSubmission(code, token) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());

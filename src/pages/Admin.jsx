@@ -27,7 +27,7 @@ function CountLink({ to, label, value, active, warn }) {
 }
 
 export function AdminPage() {
-  const { store, batchAi, refresh, resolveReport } = useApp();
+  const { store, batchAi, refresh, resolveReport, runtimeConfig, setTestMode } = useApp();
   const [params, setParams] = useSearchParams();
   const view = params.get("view") === "inbox" ? "inbox" : "posts";
   const status = REVIEW_STATUSES.includes(params.get("status")) ? params.get("status") : "전체";
@@ -136,6 +136,31 @@ export function AdminPage() {
         <CountLink to="/admin?view=inbox&rs=미처리" label="미처리 신고" value={otherOpen.length} active={view === "inbox" && reportStatus === "미처리" && reportType === "전체"} warn />
         <CountLink to="/admin?view=inbox&rs=처리완료" label="처리 완료 신고·요청" value={doneInbox.length} active={view === "inbox" && reportStatus === "처리완료"} />
         <CountLink to="/admin?ai=failed" label="AI 생성 실패" value={aiFailed} active={view === "posts" && aiFilter === "failed"} warn />
+      </div>
+      <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+        <p className="text-sm font-medium text-navy-900">테스트 모드 {runtimeConfig?.testMode ? "켜짐" : "꺼짐"}</p>
+        <p className="mt-1 text-sm leading-[1.6] text-slate-600">
+          켜면 게스트 계정 생성과 게스트 글 등록이 허용됩니다. 꺼도 기존 게스트 계정·게시글은 삭제되지 않으며, 학교 계정 등록과 비로그인 열람은 유지됩니다.
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setMsg("");
+            try {
+              const on = await setTestMode(!runtimeConfig?.testMode);
+              setMsg(on ? "테스트 모드를 켰습니다." : "테스트 모드를 껐습니다. 신규 게스트 생성과 게스트 글 등록이 차단됩니다.");
+            } catch (e) {
+              setMsg(e?.message || "테스트 모드를 변경하지 못했습니다.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="mt-3 rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white disabled:opacity-40"
+        >
+          테스트 모드 {runtimeConfig?.testMode ? "끄기" : "켜기"}
+        </button>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button

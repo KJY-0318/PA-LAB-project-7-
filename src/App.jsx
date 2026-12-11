@@ -4,7 +4,9 @@ import { AdminPage } from "./pages/Admin";
 import { AdminPostPage } from "./pages/AdminPost";
 import { DashboardPage } from "./pages/Dashboard";
 import { HomePage } from "./pages/Home";
+import { AdminLoginPage } from "./pages/AdminLogin";
 import { LoginPage } from "./pages/Login";
+import { MyPage } from "./pages/MyPage";
 import { SavedPage } from "./pages/Saved";
 import { PostDetailPage } from "./pages/PostDetail";
 import { StatusPage } from "./pages/Status";
@@ -24,8 +26,9 @@ export default function App() {
             <Route path="/submit/:id" element={<SubmitDonePage />} />
             <Route path="/status" element={<StatusPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/login/admin" element={<AdminLoginPage />} />
             <Route path="/saved" element={<SavedPage />} />
-            <Route path="/mypage" element={<Navigate to="/saved" replace />} />
+            <Route path="/mypage" element={<MyPage />} />
             <Route
               path="/admin"
               element={
