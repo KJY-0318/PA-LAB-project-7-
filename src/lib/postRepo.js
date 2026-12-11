@@ -31,7 +31,7 @@ function localStore() {
       return n;
     })
     .filter(Boolean);
-  return { version: 2, posts, reports: raw.reports ?? [] };
+    return { version: 2, posts, reports: raw.reports ?? [], revisions: [] };
 }
 
 export function subscribeStore(fn) {
@@ -55,7 +55,7 @@ function mapReport(r) {
 }
 
 export async function loadStore({ admin = false } = {}) {
-  const local = { version: 2, posts: [], reports: [], dbError: "", reportsError: "", dbReady: false };
+  const local = { version: 2, posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: false };
   if (!isSupabaseConfigured()) {
     return { ...local, dbError: supabaseConfigError() };
   }
@@ -72,10 +72,12 @@ export async function loadStore({ admin = false } = {}) {
       ]);
       if (postErr) throw postErr;
       const mapped = (posts ?? []).map(rowToPost).filter(isOperationalPost);
+      const revisions = await listOpenRevisions();
       return {
         version: 2,
         posts: mapped,
         reports: reportRes.error ? [] : (reportRes.data ?? []).map(mapReport),
+        revisions,
         dbError: "",
         reportsError: reportRes.error ? `신고·수정 요청을 불러오지 못했습니다. ${reportRes.error.message}` : "",
         dbReady: true,
@@ -88,6 +90,7 @@ export async function loadStore({ admin = false } = {}) {
       version: 2,
       posts: mapped,
       reports: [],
+      revisions: [],
       dbError: "",
       reportsError: "",
       dbReady: true,
@@ -149,7 +152,80 @@ export async function listMySubmissions() {
     reviewReason: r.review_reason,
     consent: r.consent,
     experienceType: r.experience_type,
+    updatedAt: r.updated_at,
+    editVersion: r.edit_version,
+    revisionStatus: r.revision_status || "",
+    revisionReason: r.revision_reason || "",
   }));
+}
+
+export async function getMyPost(id) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error(supabaseConfigError());
+  const { data, error } = await supabase.rpc("get_my_post", { p_id: id });
+  if (error) throw new Error(error.message);
+  const payload = typeof data === "string" ? JSON.parse(data) : data;
+  if (!payload?.ok) throw new Error("이 게시글을 볼 수 없습니다.");
+  return payload;
+}
+
+export async function saveMyPost(id, form, version, revisionVersion = null) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error(supabaseConfigError());
+  const { data, error } = await supabase.rpc("save_my_post", {
+    p_id: id,
+    p_version: version,
+    p_revision_version: revisionVersion ?? null,
+    p_payload: {
+      title: form.title,
+      content: form.content,
+      experience_type: form.experienceType,
+      career_field: form.careerField,
+      experience_subtype: form.experienceSubtype,
+      campus_experience_kind: form.experienceType === "학교생활경험" ? form.experienceSubtype : "",
+      preparation_period: form.preparationPeriod,
+      preparation_process: form.preparationProcess ?? "",
+      difficulties: form.difficulties ?? "",
+      advice_to_juniors: form.adviceToJuniors ?? "",
+      job_detail: form.jobDetail ?? "",
+      tags: form.tags ?? [],
+      related_courses: form.relatedCourses ?? [],
+      visibility: form.visibility,
+      consent: form.consent,
+      ai_consent: form.aiConsent,
+      author_name: form.authorName,
+    },
+  });
+  if (error) throw new Error(error.message);
+  const payload = typeof data === "string" ? JSON.parse(data) : data;
+  if (!payload?.ok) {
+    throw new Error(payload?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "저장할 수 없습니다.");
+  }
+  return payload;
+}
+
+export async function listOpenRevisions() {
+  const supabase = getSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc("list_open_revisions");
+  if (error) return [];
+  const payload = typeof data === "string" ? JSON.parse(data) : data;
+  return payload?.ok ? payload.revisions || [] : [];
+}
+
+export async function decidePostRevision(id, status, reason, version) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error(supabaseConfigError());
+  const { data, error } = await supabase.rpc("decide_post_revision", {
+    p_revision_id: id,
+    p_status: status,
+    p_reason: reason || "",
+    p_version: version,
+  });
+  if (error) throw new Error(error.message);
+  const payload = typeof data === "string" ? JSON.parse(data) : data;
+  if (!payload?.ok) throw new Error(payload?.code === "reason" ? "사유를 입력해 주세요." : "검토를 저장하지 못했습니다.");
+  return payload;
 }
 
 export async function lookupSubmission(code, token) {
@@ -184,7 +260,8 @@ export async function updateReview(post, patch) {
   const admin = await requireAdminAccess();
   if (!admin) throw new Error("관리자만 게시물을 검토할 수 있습니다.");
   if (!isUuid(post.id)) throw new Error("이 게시물은 데이터베이스에서 검토할 수 없습니다.");
-  const { error } = await supabase
+  const version = Number(post.editVersion);
+  let query = supabase
     .from("posts")
     .update({
       title: patch.title,
@@ -197,7 +274,10 @@ export async function updateReview(post, patch) {
       reviewed_at: today(),
     })
     .eq("id", post.id);
+  if (Number.isInteger(version)) query = query.eq("edit_version", version);
+  const { data, error } = await query.select("id");
   if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("다른 수정이 먼저 저장되었습니다. 다시 열어 주세요.");
   await supabase.from("review_history").insert({
     post_id: post.id,
     status: patch.reviewStatus,

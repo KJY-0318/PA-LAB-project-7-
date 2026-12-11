@@ -1,0 +1,66 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ContentSection, PreWrap } from "../components/ContentSection";
+import { formatDate } from "../lib/format";
+import { getMyPost } from "../lib/postRepo";
+
+export function MyPostPage() {
+  const { id } = useParams();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    getMyPost(id)
+      .then((next) => {
+        if (!cancelled) setData(next);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err?.message || "게시글을 불러오지 못했습니다.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (error) {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <h1 className="text-xl font-bold text-navy-950">게시글을 열 수 없습니다</h1>
+        <p className="mt-3 text-slate-600">{error}</p>
+        <Link to="/mypage" className="mt-6 inline-block text-accent-600">마이페이지</Link>
+      </section>
+    );
+  }
+  if (!data?.post) {
+    return <section className="mx-auto max-w-3xl px-4 py-16 text-center text-slate-600">불러오는 중입니다.</section>;
+  }
+  const post = data.post;
+  const reason = data.revision?.review_reason || post.review_reason;
+  return (
+    <article className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+      <Link to="/mypage" className="text-[15px] text-accent-600">← 마이페이지</Link>
+      <header>
+        <p className="text-sm text-slate-600">
+          {post.review_status} · 제출 {formatDate(post.created_at)} · 최근 수정 {formatDate(post.updated_at)}
+          {data.revision ? ` · 수정본 ${data.revision.status}` : ""}
+        </p>
+        <h1 className="mt-2 text-2xl font-bold text-navy-950">{post.title}</h1>
+      </header>
+      {reason && (post.review_status === "수정 요청" || post.review_status === "반려" || data.revision?.status === "수정 요청" || data.revision?.status === "반려") ? (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm leading-[1.65] text-amber-950">검토 사유: {reason}</p>
+      ) : null}
+      {post.review_status === "승인" && data.revision ? (
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm leading-[1.65] text-slate-700">
+          수정본은 승인 전까지 공개되지 않습니다. 지금 공개 중인 내용은 아래 승인본입니다.
+        </p>
+      ) : null}
+      <ContentSection title="본문"><PreWrap>{post.content}</PreWrap></ContentSection>
+      <div className="flex flex-wrap gap-2">
+        <Link to={`/mypage/posts/${post.id}/edit`} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] text-white">
+          {post.review_status === "수정 요청" ? "수정 후 재제출" : "수정하기"}
+        </Link>
+      </div>
+    </article>
+  );
+}

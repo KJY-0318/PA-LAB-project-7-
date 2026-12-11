@@ -28,9 +28,6 @@ export function Layout() {
             <NavLink to="/register" className={navClass}>
               경험정보 등록하기
             </NavLink>
-            <NavLink to="/status" className={navClass}>
-              제출 조회
-            </NavLink>
             <NavLink to="/saved" className={navClass}>
               저장한 글
             </NavLink>

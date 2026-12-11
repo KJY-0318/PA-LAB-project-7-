@@ -35,6 +35,7 @@ export function rowToPost(row) {
     difficulties: row.difficulties,
     adviceToJuniors: row.advice_to_juniors,
     submitterCode: row.submitter_code,
+    editVersion: row.edit_version,
     viewCount: row.view_count,
     likeCount: row.like_count,
     isVirtual: row.is_virtual,

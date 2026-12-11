@@ -89,6 +89,7 @@ export function normalizePost(raw) {
     adviceToJuniors: raw.adviceToJuniors || "",
     submitterCode: raw.submitterCode || `GC-${String(raw.id ?? "").toUpperCase()}`,
     lookupTokenHash: raw.lookupTokenHash || "",
+    editVersion: Number.isFinite(raw.editVersion) ? raw.editVersion : 1,
     viewCount: Number.isFinite(raw.viewCount) ? Math.max(0, raw.viewCount) : 0,
     likeCount: Number.isFinite(raw.likeCount) ? Math.max(0, raw.likeCount) : 0,
     isVirtual: raw.isVirtual === true || raw.dataSource === "seed" || raw.data_source === "seed",

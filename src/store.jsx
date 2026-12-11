@@ -24,12 +24,12 @@ import {
   userBookmarks,
 } from "./lib/engagementRepo";
 import { isUuid } from "./lib/postMapper";
-import { addRemoteReport, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReportStatus, updateReview } from "./lib/postRepo";
+import { addRemoteReport, decidePostRevision, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReportStatus, updateReview } from "./lib/postRepo";
 
 const Ctx = createContext(null);
 
 export function StoreProvider({ children }) {
-  const [store, setStore] = useState({ posts: [], reports: [], dbError: "", reportsError: "", dbReady: false });
+  const [store, setStore] = useState({ posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: false });
   const [session, setSession] = useState(() => getSession());
   const [authReady, setAuthReady] = useState(false);
   const [runtimeConfig, setRuntimeConfig] = useState(() => getRuntimeConfig());
@@ -149,6 +149,11 @@ export function StoreProvider({ children }) {
       async savePost(post, patch) {
         await updateReview(post, patch);
         await refresh(true);
+      },
+      async decideRevision(id, status, reason, version) {
+        const result = await decidePostRevision(id, status, reason, version);
+        await refresh(true);
+        return result;
       },
       async generateAi(postId, opts) {
         const { generatePostAi } = await import("./lib/aiApi");

@@ -65,11 +65,28 @@ function eligible(post) {
   return post?.consent === "동의" && post?.review_status === "승인" && post?.ai_consent === "동의";
 }
 
-async function writePost(supabase, postId, patch) {
-  const { data, error } = await supabase.from("posts").update(patch).eq("id", postId).select("id, ai_status").maybeSingle();
+async function applyAi(supabase, post, patch) {
+  const { data, error } = await supabase.rpc("apply_post_ai", {
+    p_id: post.id,
+    p_edit_version: post.edit_version,
+    p_status: patch.ai_status,
+    p_summary: patch.ai_summary || null,
+    p_tags: patch.ai_tags || null,
+    p_hash: patch.ai_content_hash || "",
+  });
   if (error) throw error;
-  if (!data) throw new Error("AI 결과를 저장하지 못했습니다. 관리자 권한 또는 RLS를 확인해 주세요.");
-  return data;
+  const payload = typeof data === "string" ? JSON.parse(data) : data;
+  if (payload?.code === "stale") {
+    return { stale: true };
+  }
+  if (payload?.skipped) return { skipped: true };
+  return { stale: false };
+}
+
+async function writePost(supabase, post, patch) {
+  const applied = await applyAi(supabase, post, patch);
+  if (applied.stale) return { stale: true };
+  return { stale: false };
 }
 
 async function generateOne(supabase, postId, { force = false } = {}) {
@@ -89,10 +106,11 @@ async function generateOne(supabase, postId, { force = false } = {}) {
     return { ok: true, skipped: true, reason: "내용이 같아 재생성하지 않았습니다.", id: postId };
   }
 
-  await writePost(supabase, postId, { ai_status: "pending" });
+  const pending = await writePost(supabase, post, { ai_status: "pending" });
+  if (pending.stale) return { ok: false, skipped: true, reason: "게시글이 수정되어 AI 결과를 저장하지 않았습니다.", id: postId };
   try {
     const result = await generateSummaryAndTags(post);
-    await writePost(supabase, postId, {
+    const saved = await writePost(supabase, post, {
       ai_summary: result.summary,
       ai_tags: result.tags,
       tags: result.tags,
@@ -101,10 +119,11 @@ async function generateOne(supabase, postId, { force = false } = {}) {
       ai_content_hash: hash,
       summary_source: "openai",
     });
+    if (saved.stale) return { ok: false, skipped: true, reason: "생성 중에 게시글이 바뀌어 이전 요약을 저장하지 않았습니다.", id: postId };
     return { ok: true, skipped: false, id: postId, summary: result.summary, tags: result.tags };
   } catch (err) {
     try {
-      await writePost(supabase, postId, { ai_status: "failed" });
+      await writePost(supabase, post, { ai_status: "failed" });
     } catch {
       /* 상태 저장 실패는 원인 메시지보다 우선하지 않음 */
     }
@@ -148,13 +167,22 @@ export async function handleAiRequest(req, res) {
         json(res, 400, { ok: false, error: "태그는 3~7개여야 합니다." });
         return;
       }
-      await writePost(supabase, body.postId, {
+      const { data: post, error } = await supabase.from("posts").select("id, edit_version, ai_consent, consent, review_status").eq("id", body.postId).maybeSingle();
+      if (error || !post) {
+        json(res, 404, { ok: false, error: "게시글을 찾을 수 없습니다." });
+        return;
+      }
+      const saved = await writePost(supabase, post, {
         ai_summary: summary,
         tags,
         ai_tags: tags,
         ai_status: "ready",
         summary_source: "admin",
       });
+      if (saved.stale) {
+        json(res, 409, { ok: false, error: "게시글이 수정되어 요약을 저장하지 않았습니다." });
+        return;
+      }
       json(res, 200, { ok: true, summary, tags });
       return;
     }

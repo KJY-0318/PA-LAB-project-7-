@@ -2,8 +2,10 @@ import { HashRouter, Navigate, Route, Routes, useNavigate } from "react-router-d
 import { useEffect } from "react";
 import { AdminGuard, Layout } from "./components/Layout";
 import { AdminPage } from "./pages/Admin";
-import { AdminTeamPage } from "./pages/AdminTeam";
 import { AdminPostPage } from "./pages/AdminPost";
+import { AdminTeamPage } from "./pages/AdminTeam";
+import { AdminRevisionPage } from "./pages/AdminRevision";
+import { MyPostPage } from "./pages/MyPost";
 import { DashboardPage } from "./pages/Dashboard";
 import { HomePage } from "./pages/Home";
 import { InviteAcceptPage } from "./pages/InviteAccept";
@@ -73,6 +75,8 @@ export default function App() {
             <Route path="/login/admin" element={<Navigate to="/login" replace state={{ openPassword: true, from: "/admin" }} />} />
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/mypage" element={<MyPage />} />
+            <Route path="/mypage/posts/:id/edit" element={<WritePage />} />
+            <Route path="/mypage/posts/:id" element={<MyPostPage />} />
             <Route
               path="/admin"
               element={
@@ -94,6 +98,14 @@ export default function App() {
               element={
                 <AdminGuard>
                   <AdminTeamPage />
+                </AdminGuard>
+              }
+            />
+            <Route
+              path="/admin/revisions/:id"
+              element={
+                <AdminGuard>
+                  <AdminRevisionPage />
                 </AdminGuard>
               }
             />

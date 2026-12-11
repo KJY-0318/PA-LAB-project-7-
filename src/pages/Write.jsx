@@ -1,35 +1,78 @@
-import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY_OPTIONS } from "../data/constants";
 import { buildSummary, subtypesFor } from "../domain/post";
 import { displayAuthor } from "../lib/format";
+import { getMyPost, saveMyPost } from "../lib/postRepo";
 import { useApp } from "../store";
 
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
 
 export function WritePage() {
+  const { id: editId } = useParams();
   const { submitExperience, session, authReady, canSubmit, runtimeConfig } = useApp();
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    title: "",
-    experienceType: "합격수기",
-    careerField: "공무원",
-    experienceSubtype: "공무원 시험",
-    preparationPeriod: "6개월~1년",
-    content: "",
-    preparationProcess: "",
-    difficulties: "",
-    adviceToJuniors: "",
-    tags: [],
-    visibility: "진로 분야 중심 공개",
-    consent: "동의",
-    aiConsent: "미동의",
-    authorName: "",
-  });
+  const [form, setForm] = useState(null);
+  const [version, setVersion] = useState(1);
+  const [revisionVersion, setRevisionVersion] = useState(null);
+  const [reviewStatus, setReviewStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const subtypes = useMemo(() => subtypesFor(form.experienceType), [form.experienceType]);
+  useEffect(() => {
+    if (!editId) {
+      setForm({
+        title: "",
+        experienceType: "합격수기",
+        careerField: "공무원",
+        experienceSubtype: "공무원 시험",
+        preparationPeriod: "6개월~1년",
+        content: "",
+        preparationProcess: "",
+        difficulties: "",
+        adviceToJuniors: "",
+        tags: [],
+        visibility: "진로 분야 중심 공개",
+        consent: "동의",
+        aiConsent: "미동의",
+        authorName: "",
+      });
+      return undefined;
+    }
+    let cancelled = false;
+    getMyPost(editId)
+      .then((data) => {
+        if (cancelled) return;
+        const source = data.revision?.body || data.post;
+        setReviewStatus(data.post.review_status);
+        setVersion(data.post.edit_version || 1);
+        setRevisionVersion(data.revision?.version ?? null);
+        setForm({
+          title: source.title || "",
+          experienceType: source.experience_type || "합격수기",
+          careerField: source.career_field || "기타",
+          experienceSubtype: source.experience_subtype || "기타",
+          preparationPeriod: source.preparation_period || "해당 없음",
+          content: source.content || "",
+          preparationProcess: source.preparation_process || "",
+          difficulties: source.difficulties || "",
+          adviceToJuniors: source.advice_to_juniors || "",
+          tags: source.tags || [],
+          visibility: source.visibility || "진로 분야 중심 공개",
+          consent: source.consent === "동의" ? "동의" : "미동의",
+          aiConsent: source.ai_consent === "동의" ? "동의" : "미동의",
+          authorName: source.author_name && source.author_name !== "익명" ? source.author_name : "",
+        });
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err?.message || "게시글을 불러오지 못했습니다.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editId]);
+
+  const subtypes = useMemo(() => subtypesFor(form?.experienceType), [form?.experienceType]);
 
   function set(k, v) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -51,19 +94,25 @@ export function WritePage() {
     }
     setBusy(true);
     try {
-      const result = await submitExperience({
+      if (editId) {
+      const resubmit = reviewStatus === "수정 요청" || reviewStatus === "반려" || reviewStatus === "승인";
+      const message = reviewStatus === "승인"
+        ? "수정본을 검토에 제출합니다. 승인되기 전까지 현재 공개본은 유지됩니다. 공개 동의를 미동의로 바꾸면 공개본은 바로 내려갑니다."
+        : resubmit
+          ? "수정한 내용을 다시 검토에 제출합니다."
+          : "수정 내용을 저장합니다.";
+      if (!window.confirm(message)) return;
+      await saveMyPost(editId, { ...form, shortTip: "", relatedCourses: form.relatedCourses || [] }, version, revisionVersion);
+      navigate(`/mypage/posts/${editId}`, { state: { notice: "저장했습니다." } });
+      return;
+    }
+    const result = await submitExperience({
         ...form,
         shortTip: "",
         relatedCourses: [],
         aiSummary: buildSummary(form),
       });
-      navigate(`/submit/${result.id}`, {
-        state: {
-          lookupToken: result.lookup_token,
-          submitterCode: result.submitter_code,
-          title: form.title,
-        },
-      });
+      navigate("/mypage", { state: { notice: "등록했습니다. 검토 상태는 마이페이지에서 확인할 수 있습니다." } });
     } catch (err) {
       setError(err?.message || "등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -94,14 +143,20 @@ export function WritePage() {
     );
   }
 
+  if (!form) {
+    return <section className="mx-auto max-w-3xl px-4 py-16 text-center text-slate-600">{error || "작성 화면을 준비하는 중입니다."}</section>;
+  }
+
   return (
     <section className="mx-auto max-w-3xl px-4 py-8">
       <p className="text-sm leading-[1.6] text-slate-600">
         {session?.isGuest
-          ? "게스트로 등록합니다. 로그아웃하거나 브라우저 데이터를 삭제하면 이 계정에 다시 접근하지 못할 수 있습니다. 학번·연락처는 받지 않습니다."
-          : "가천대학교 인증 회원으로 등록합니다. 학번·연락처는 받지 않습니다. 제출 후 접수번호와 확인 토큰을 보관하세요."}
+          ? "게스트로 등록합니다. 로그아웃하거나 브라우저 데이터를 삭제하면 이 게스트 계정과 작성한 글에 다시 접근하지 못할 수 있습니다. 학번·연락처는 받지 않습니다."
+          : editId
+            ? "본인 글만 수정할 수 있습니다. 취소하면 저장되지 않습니다."
+            : "가천대학교 인증 회원으로 등록합니다. 학번·연락처는 받지 않습니다. 검토 상태는 마이페이지에서 확인합니다."}
       </p>
-      <h1 className="mt-2 text-2xl font-bold text-navy-950">경험정보 등록</h1>
+      <h1 className="mt-2 text-2xl font-bold text-navy-950">{editId ? "경험정보 수정" : "경험정보 등록"}</h1>
       <form className="mt-6 space-y-5" onSubmit={submit}>
         <label className="block text-sm font-medium text-navy-900">
           제목
