@@ -120,7 +120,7 @@ export function HomePage() {
           <p className="mt-3 max-w-2xl text-base leading-7 text-white sm:text-[17px]">
             선배들의 경험과 정보를 통해 나에게 필요한 진로와 학교생활의 길을 찾아보세요.
           </p>
-          <div className="mt-6 rounded-xl border border-white/40 bg-white/95 p-4 text-slate-800 shadow-sm sm:p-5">
+          <div className="mt-6 rounded-xl border border-white/50 bg-white/85 p-4 text-slate-800 shadow-sm sm:p-5">
             <form
               className="flex flex-col gap-3 sm:flex-row"
               onSubmit={(e) => {
