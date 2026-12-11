@@ -18,6 +18,7 @@ export function PostDetailPage() {
   const post = app.store.posts.find((p) => p.id === id);
   const related = useMemo(() => relatedPosts(post, app.store.posts, 3), [post, app.store.posts]);
   const back = "/" + (location.state?.fromSearch ?? "");
+  const reportedCommentId = new URLSearchParams(location.search).get("comment") || "";
   const [reportType, setReportType] = useState("오류 신고");
   const [reportBody, setReportBody] = useState("");
   const [reportMsg, setReportMsg] = useState("");
@@ -51,7 +52,11 @@ export function PostDetailPage() {
     return (
       <section className="mx-auto max-w-3xl px-4 py-16 text-center">
         <h1 className="text-xl font-bold text-navy-950">게시글을 찾을 수 없습니다</h1>
-        <p className="mt-3 text-base leading-[1.65] text-slate-600">비공개·미승인 글이거나 주소가 올바르지 않습니다.</p>
+        <p className="mt-3 text-base leading-[1.65] text-slate-600">
+          {reportedCommentId
+            ? "신고된 댓글의 게시글을 열 수 없습니다. 글이 삭제되었거나 공개 상태가 아닙니다."
+            : "비공개·미승인 글이거나 주소가 올바르지 않습니다."}
+        </p>
         <Link to="/" className="mt-6 inline-block text-accent-600">
           메인으로
         </Link>
@@ -156,7 +161,7 @@ export function PostDetailPage() {
         </ContentSection>
       ) : null}
 
-      <CommentSection postId={post.id} onCount={(count) => app.patchCommentCount(post.id, count)} />
+      <CommentSection postId={post.id} highlightId={reportedCommentId} onCount={(count) => app.patchCommentCount(post.id, count)} />
 
       <form
         className="space-y-2 rounded-xl border border-slate-200 bg-white p-5"

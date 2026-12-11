@@ -368,7 +368,11 @@ export function AdminPage() {
                     <p className="mt-3 whitespace-pre-wrap text-base leading-[1.65] text-slate-800">{r.body}</p>
                     <p className="mt-2 text-sm text-slate-600">{formatDateTime(r.createdAt)}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {post ? (
+                      {r.commentId ? (
+                        <Link to={`/posts/${r.postId}?comment=${r.commentId}`} className="rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white">
+                          댓글 보기
+                        </Link>
+                      ) : post ? (
                         <Link to={`/admin/posts/${post.id}`} className="rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white">
                           게시글 검토
                         </Link>
