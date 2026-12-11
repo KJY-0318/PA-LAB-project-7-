@@ -78,7 +78,7 @@ export function MyPostPage() {
       ) : null}
       {post.review_status === "승인" && (data.revision?.status === "검토대기" || data.revision?.status === "수정 요청") ? (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm leading-[1.65] text-slate-700">
-          수정본은 승인 전까지 공개되지 않습니다. 지금 공개 중인 내용은 아래 승인본입니다.
+          이전에 제출한 수정본이 남아 있습니다. 지금 공개 중인 내용은 현재 승인본이며, 수정하면 재검토 없이 공개본에 반영됩니다. 이전 수정본은 그 내용을 덮어쓰지 않습니다.
         </p>
       ) : null}
       {photoState === "loading" ? <p className="text-sm text-slate-600">사진을 불러오는 중</p> : null}

@@ -70,4 +70,10 @@ function versionsAfterEdit({ body, photos }) {
 }
 assert.deepEqual(versionsAfterEdit({ body: true, photos: true }), { beginVersion: 5, aiVersion: 6 });
 
+const closeSql = readFileSync(new URL("../supabase/phase6b-close-open-revision.sql", import.meta.url), "utf8");
+assert.match(closeSql, /posts_a_close_open_revision/);
+assert.match(closeSql, /status = '반려'/);
+assert.match(closeSql, /pa\.applying_revision/);
+assert.doesNotMatch(closeSql, /delete from public\.post_revisions/);
+
 console.log("phase6 live edit rules ok");
