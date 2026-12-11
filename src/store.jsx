@@ -14,12 +14,12 @@ import {
   userBookmarks,
 } from "./lib/engagementRepo";
 import { isUuid } from "./lib/postMapper";
-import { addRemoteReport, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReview } from "./lib/postRepo";
+import { addRemoteReport, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReportStatus, updateReview } from "./lib/postRepo";
 
 const Ctx = createContext(null);
 
 export function StoreProvider({ children }) {
-  const [store, setStore] = useState({ posts: [], reports: [], dbError: "", dbReady: false });
+  const [store, setStore] = useState({ posts: [], reports: [], dbError: "", reportsError: "", dbReady: false });
   const [session, setSession] = useState(() => getSession());
   const [authReady, setAuthReady] = useState(false);
   const [engagement, setEngagement] = useState(() => loadEngagement());
@@ -139,6 +139,11 @@ export function StoreProvider({ children }) {
       },
       async addReport(report) {
         await addRemoteReport(report);
+        if (session?.role === "admin") await refresh(true);
+      },
+      async resolveReport(reportId, status = "처리완료") {
+        await updateReportStatus(reportId, status);
+        await refresh(true);
       },
     };
   }, [store, session, authReady, engagement]);

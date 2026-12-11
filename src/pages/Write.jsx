@@ -15,7 +15,6 @@ export function WritePage() {
     careerField: "공무원",
     experienceSubtype: "공무원 시험",
     preparationPeriod: "6개월~1년",
-    shortTip: "",
     content: "",
     preparationProcess: "",
     difficulties: "",
@@ -38,8 +37,8 @@ export function WritePage() {
   async function submit(e) {
     e.preventDefault();
     setError("");
-    if (!form.title.trim() || !form.shortTip.trim() || !form.content.trim()) {
-      setError("제목, 한 줄 팁, 본문을 입력해 주세요.");
+    if (!form.title.trim() || !form.content.trim()) {
+      setError("제목과 본문을 입력해 주세요.");
       return;
     }
     if (form.consent !== "동의") {
@@ -49,6 +48,7 @@ export function WritePage() {
     try {
       const result = await submitExperience({
         ...form,
+        shortTip: "",
         relatedCourses: [],
         aiSummary: buildSummary(form),
       });
@@ -120,10 +120,6 @@ export function WritePage() {
             </select>
           </label>
         </div>
-        <label className="block text-sm font-medium text-navy-900">
-          한 줄 팁
-          <input className={field} value={form.shortTip} onChange={(e) => set("shortTip", e.target.value)} />
-        </label>
         <label className="block text-sm font-medium text-navy-900">
           본문
           <textarea className={field} rows={8} value={form.content} onChange={(e) => set("content", e.target.value)} />

@@ -8,7 +8,7 @@ import { useApp } from "../store";
 function matchesQuery(post, q) {
   const n = q.trim().toLowerCase();
   if (!n) return true;
-  return [post.title, post.content, post.shortTip, ...post.aiSummary, post.careerField, post.experienceSubtype, ...post.relatedCourses, ...post.tags]
+  return [post.title, post.content, post.adviceToJuniors, post.preparationProcess, ...post.aiSummary, post.careerField, post.experienceSubtype, ...post.relatedCourses, ...post.tags]
     .join(" ")
     .toLowerCase()
     .includes(n);

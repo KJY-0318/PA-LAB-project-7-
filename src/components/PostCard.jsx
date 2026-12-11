@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
+import { postExcerpt } from "../domain/post";
 import { displayAuthor, formatDate } from "../lib/format";
 import { useApp } from "../store";
 import { EngagementBar } from "./EngagementBar";
@@ -18,7 +19,7 @@ export function PostCard({ post }) {
           ) : null}
         </div>
         <h2 className="mt-4 line-clamp-2 text-lg font-semibold leading-snug text-navy-900">{post.title}</h2>
-        <p className="mt-3 line-clamp-3 text-base leading-[1.65] text-slate-700">{post.shortTip}</p>
+        <p className="mt-3 line-clamp-3 text-base leading-[1.65] text-slate-700">{postExcerpt(post)}</p>
         <dl className="mt-auto grid grid-cols-2 gap-x-3 gap-y-1.5 pt-5 text-[13px] leading-snug text-slate-600 sm:text-sm">
           <div>
             <dt className="inline">작성자 </dt>

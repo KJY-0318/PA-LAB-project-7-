@@ -4,13 +4,21 @@ import { isPublicPost } from "../domain/post";
 import { formatDate } from "../lib/format";
 import { useApp } from "../store";
 
-function Stat({ label, value }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+function Stat({ label, value, to }) {
+  const inner = (
+    <>
       <p className="text-sm text-slate-600">{label}</p>
       <p className="mt-1 text-2xl font-semibold text-navy-900">{value}</p>
-    </div>
+    </>
   );
+  if (to) {
+    return (
+      <Link to={to} className="rounded-xl border border-slate-200 bg-white p-4 hover:border-accent-500">
+        {inner}
+      </Link>
+    );
+  }
+  return <div className="rounded-xl border border-slate-200 bg-white p-4">{inner}</div>;
 }
 
 export function DashboardPage() {
@@ -35,6 +43,10 @@ export function DashboardPage() {
   const totalViews = publicPosts.reduce((n, p) => n + viewsOf(p), 0);
   const totalLikes = publicPosts.reduce((n, p) => n + likesOf(p.id), 0);
   const totalBookmarks = publicPosts.reduce((n, p) => n + bookmarksOf(p.id), 0);
+  const openReports = store.reports.filter((r) => r.status === "미처리");
+  const userEdits = openReports.filter((r) => r.type === "수정 요청").length;
+  const doneInbox = store.reports.filter((r) => r.status === "처리완료").length;
+  const aiFailed = posts.filter((p) => p.aiStatus === "failed").length;
   const topViews = [...publicPosts].sort((a, b) => viewsOf(b) - viewsOf(a) || (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 5);
   const topLikes = [...publicPosts].sort((a, b) => likesOf(b.id) - likesOf(a.id) || (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 5);
   const maxCareer = Math.max(1, ...CAREER_FIELDS.map((c) => careerViews[c]));
@@ -54,12 +66,15 @@ export function DashboardPage() {
         <Stat label="공개글 누적 조회수" value={totalViews} />
         <Stat label="전체 좋아요 수" value={totalLikes} />
         <Stat label="전체 북마크 수" value={totalBookmarks} />
-        <Stat label="미처리 신고" value={store.reports.filter((r) => r.status === "미처리").length} />
+        <Stat label="미처리 신고" value={openReports.filter((r) => r.type !== "수정 요청").length} to="/admin?view=inbox&rs=미처리" />
+        <Stat label="이용자 수정 요청" value={userEdits} to="/admin?view=inbox&rt=수정 요청&rs=미처리" />
+        <Stat label="처리 완료 신고·요청" value={doneInbox} to="/admin?view=inbox&rs=처리완료" />
+        <Stat label="AI 생성 실패" value={aiFailed} to="/admin?ai=failed" />
       </div>
       <h2 className="mt-8 text-xl font-semibold text-navy-900">검토상태별 건수</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {REVIEW_STATUSES.map((s) => (
-          <Stat key={s} label={s} value={byStatus[s]} />
+          <Stat key={s} label={s} value={byStatus[s]} to={`/admin?status=${encodeURIComponent(s)}`} />
         ))}
       </div>
       <h2 className="mt-8 text-xl font-semibold text-navy-900">경험유형별 이용 현황</h2>

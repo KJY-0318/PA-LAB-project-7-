@@ -12,6 +12,14 @@ export function formatDate(value) {
   return `${y}.${m}.${day}`;
 }
 
+export function formatDateTime(value) {
+  if (!value) return "-";
+  const dt = new Date(value);
+  if (Number.isNaN(dt.getTime())) return formatDate(value);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${dt.getFullYear()}.${pad(dt.getMonth() + 1)}.${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
 export function today() {
   return new Date().toISOString().slice(0, 10);
 }

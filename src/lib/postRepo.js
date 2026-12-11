@@ -43,8 +43,19 @@ function emit() {
   listeners.forEach((fn) => fn());
 }
 
+function mapReport(r) {
+  return {
+    id: r.id,
+    postId: r.post_id,
+    type: r.type || "오류 신고",
+    body: r.body || "",
+    status: r.status || "미처리",
+    createdAt: r.created_at,
+  };
+}
+
 export async function loadStore({ admin = false } = {}) {
-  const local = { version: 2, posts: [], reports: [], dbError: "", dbReady: false };
+  const local = { version: 2, posts: [], reports: [], dbError: "", reportsError: "", dbReady: false };
   if (!isSupabaseConfigured()) {
     return { ...local, dbError: supabaseConfigError() };
   }
@@ -55,25 +66,18 @@ export async function loadStore({ admin = false } = {}) {
       if (!allowed) {
         return loadStore({ admin: false });
       }
-      const [{ data: posts, error: postErr }, { data: reports, error: reportErr }] = await Promise.all([
+      const [{ data: posts, error: postErr }, reportRes] = await Promise.all([
         supabase.from("posts").select("*").order("created_at", { ascending: false }),
         supabase.from("reports").select("*").order("created_at", { ascending: false }),
       ]);
       if (postErr) throw postErr;
-      if (reportErr) throw reportErr;
       const mapped = (posts ?? []).map(rowToPost).filter(isOperationalPost);
       return {
         version: 2,
         posts: mapped,
-        reports: (reports ?? []).map((r) => ({
-          id: r.id,
-          postId: r.post_id,
-          type: r.type,
-          body: r.body,
-          status: r.status,
-          createdAt: r.created_at,
-        })),
+        reports: reportRes.error ? [] : (reportRes.data ?? []).map(mapReport),
         dbError: "",
+        reportsError: reportRes.error ? `신고·수정 요청을 불러오지 못했습니다. ${reportRes.error.message}` : "",
         dbReady: true,
       };
     }
@@ -85,12 +89,14 @@ export async function loadStore({ admin = false } = {}) {
       posts: mapped,
       reports: [],
       dbError: "",
+      reportsError: "",
       dbReady: true,
     };
   } catch (err) {
     return {
       ...local,
       dbError: `데이터베이스에 연결하지 못했습니다. ${err?.message ?? err}`,
+      reportsError: admin ? `신고·수정 요청을 불러오지 못했습니다. ${err?.message ?? err}` : "",
       dbReady: false,
     };
   }
@@ -103,7 +109,7 @@ export async function submitExperience(form) {
     p_payload: {
       title: form.title,
       content: form.content,
-      short_tip: form.shortTip,
+      short_tip: form.shortTip ?? "",
       experience_type: form.experienceType,
       career_field: form.careerField,
       experience_subtype: form.experienceSubtype,
@@ -154,7 +160,7 @@ export async function lookupSubmission(code, token) {
   };
 }
 
-export async function updateReview(post, { title, content, reviewStatus, reviewReason }) {
+export async function updateReview(post, patch) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());
   const admin = await requireAdminAccess();
@@ -163,18 +169,21 @@ export async function updateReview(post, { title, content, reviewStatus, reviewR
   const { error } = await supabase
     .from("posts")
     .update({
-      title,
-      content,
-      review_status: reviewStatus,
-      review_reason: reviewReason ?? "",
+      title: patch.title,
+      content: patch.content,
+      preparation_process: patch.preparationProcess ?? post.preparationProcess ?? "",
+      difficulties: patch.difficulties ?? post.difficulties ?? "",
+      advice_to_juniors: patch.adviceToJuniors ?? post.adviceToJuniors ?? "",
+      review_status: patch.reviewStatus,
+      review_reason: patch.reviewReason ?? "",
       reviewed_at: today(),
     })
     .eq("id", post.id);
   if (error) throw new Error(error.message);
   await supabase.from("review_history").insert({
     post_id: post.id,
-    status: reviewStatus,
-    reason: reviewReason ?? "",
+    status: patch.reviewStatus,
+    reason: patch.reviewReason ?? "",
   });
 }
 
@@ -189,5 +198,17 @@ export async function addRemoteReport({ postId, type, body }) {
     status: "미처리",
   });
   if (error) throw new Error(error.message);
+}
+
+export async function updateReportStatus(reportId, status) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error(supabaseConfigError());
+  const admin = await requireAdminAccess();
+  if (!admin) throw new Error("관리자만 신고를 처리할 수 있습니다.");
+  if (!isUuid(reportId)) throw new Error("이 요청은 데이터베이스에서 처리할 수 없습니다.");
+  const { data, error } = await supabase.from("reports").update({ status }).eq("id", reportId).select("id, status").maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("신고를 업데이트하지 못했습니다. 권한을 확인해 주세요.");
+  return data;
 }
 

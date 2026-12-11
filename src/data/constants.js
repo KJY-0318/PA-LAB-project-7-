@@ -33,6 +33,10 @@ export const VISIBILITY = ["실명 공개", "진로 분야 중심 공개", "완�
 
 export const REVIEW_STATUSES = ["검토대기", "수정 요청", "승인", "반려", "비공개"];
 
+export const REPORT_TYPES = ["오류 신고", "개인정보 노출", "허위 정보", "수정 요청"];
+
+export const REPORT_STATUSES = ["미처리", "처리완료"];
+
 export const TAG_PRESETS = ["공무원", "공기업", "NCS", "자격증", "행정학", "현장실습", "공모전", "교환학생", "인턴십"];
 
 export const SCHOOL_DOMAINS = ["gachon.ac.kr", "gc.gachon.ac.kr"];

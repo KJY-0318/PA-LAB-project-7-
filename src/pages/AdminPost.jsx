@@ -1,16 +1,23 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ContentSection } from "../components/ContentSection";
 import { REVIEW_STATUSES } from "../data/constants";
 import { useApp } from "../store";
+
+const input = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base leading-[1.65]";
 
 export function AdminPostPage() {
   const { id } = useParams();
   const { store, savePost, generateAi, saveAi, refresh } = useApp();
   const post = store.posts.find((p) => p.id === id);
+  const relatedReports = (store.reports || []).filter((r) => r.postId === id);
   const [status, setStatus] = useState(post?.reviewStatus ?? "검토대기");
   const [reason, setReason] = useState(post?.reviewReason ?? "");
   const [title, setTitle] = useState(post?.title ?? "");
   const [content, setContent] = useState(post?.content ?? "");
+  const [preparationProcess, setPreparationProcess] = useState(post?.preparationProcess ?? "");
+  const [difficulties, setDifficulties] = useState(post?.difficulties ?? "");
+  const [adviceToJuniors, setAdviceToJuniors] = useState(post?.adviceToJuniors ?? "");
   const [summaryText, setSummaryText] = useState((post?.aiSummary || []).join("\n"));
   const [tagsText, setTagsText] = useState((post?.tags || []).join(", "));
   const [msg, setMsg] = useState("");
@@ -22,6 +29,9 @@ export function AdminPostPage() {
     setReason(post.reviewReason ?? "");
     setTitle(post.title);
     setContent(post.content);
+    setPreparationProcess(post.preparationProcess ?? "");
+    setDifficulties(post.difficulties ?? "");
+    setAdviceToJuniors(post.adviceToJuniors ?? "");
     setSummaryText((post.aiSummary || []).join("\n"));
     setTagsText((post.tags || []).join(", "));
   }, [post?.id]);
@@ -51,7 +61,15 @@ export function AdminPostPage() {
       return;
     }
     try {
-      await savePost(post, { title, content, reviewStatus: nextStatus, reviewReason: reason });
+      await savePost(post, {
+        title,
+        content,
+        preparationProcess,
+        difficulties,
+        adviceToJuniors,
+        reviewStatus: nextStatus,
+        reviewReason: reason,
+      });
       setStatus(nextStatus);
       setMsg("저장되었습니다.");
       if (nextStatus === "승인") {
@@ -101,46 +119,83 @@ export function AdminPostPage() {
   }
 
   return (
-    <section className="mx-auto max-w-3xl px-4 py-8">
+    <section className="mx-auto max-w-3xl space-y-5 px-4 py-8">
       <Link to="/admin" className="text-[15px] text-accent-600">
         ← 검토 목록
       </Link>
-      <h1 className="mt-3 text-2xl font-bold leading-snug text-navy-950">검토: {post.title}</h1>
-      <p className="mt-2 text-sm leading-[1.6] text-slate-600">
-        {post.experienceType} · {post.experienceSubtype} · {post.careerField} · 조회수 {post.viewCount || 0} (관리자 열람은 집계하지 않음)
+      <h1 className="text-2xl font-bold leading-snug text-navy-950">검토: {post.title}</h1>
+      <p className="text-sm leading-[1.6] text-slate-600">
+        관리자 처리 상태: {post.reviewStatus} · 조회수 {post.viewCount || 0} (관리자 열람은 집계하지 않음)
       </p>
-      <label className="mt-6 block text-sm font-medium">
-        제목
-        <input className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-base" value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <label className="mt-4 block text-sm font-medium">
-        본문
-        <textarea className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-base leading-[1.65]" rows={10} value={content} onChange={(e) => setContent(e.target.value)} />
-      </label>
-      <label className="mt-4 block text-sm font-medium">
-        처리 사유
-        <textarea className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-base leading-[1.65]" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </label>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {REVIEW_STATUSES.map((s) => (
-          <button key={s} type="button" onClick={() => save(s)} className={`rounded-md px-3 py-2 text-[15px] ${s === status ? "bg-navy-900 text-white" : "border border-slate-300"}`}>
-            {s}
-          </button>
-        ))}
-      </div>
-      {msg && <p className="mt-3 text-sm text-navy-800">{msg}</p>}
-      <section className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <h2 className="text-lg font-semibold text-navy-900">AI 요약·태그</h2>
-        <p className="mt-1 text-sm text-slate-600">
+
+      {relatedReports.length > 0 ? (
+        <ContentSection title="이 글에 대한 이용자 신고·수정 요청" tone="muted">
+          <ul className="space-y-2 text-sm text-slate-700">
+            {relatedReports.map((r) => (
+              <li key={r.id}>
+                {r.type} · {r.status} · {r.body}
+              </li>
+            ))}
+          </ul>
+          <Link to="/admin?view=inbox" className="mt-3 inline-block text-[15px] text-accent-600">
+            신고·요청 목록 보기
+          </Link>
+        </ContentSection>
+      ) : null}
+
+      <ContentSection title="기본 경험정보" tone="muted">
+        <dl className="grid gap-2 text-sm leading-[1.65] text-slate-700 sm:grid-cols-2">
+          <div>경험 유형: {post.experienceType || "미입력"}</div>
+          <div>경험 세부 유형: {post.experienceSubtype || "미입력"}</div>
+          <div>진로 분야: {post.careerField || "미입력"}</div>
+          <div>준비기간: {post.preparationPeriod || "미입력"}</div>
+          <div>공개 범위: {post.visibility || "미입력"}</div>
+          <div>표시 이름: {post.authorName || "미입력"}</div>
+        </dl>
+        <label className="mt-4 block text-sm font-medium text-navy-900">
+          제목
+          <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+      </ContentSection>
+
+      <ContentSection title="경험 내용 및 본문">
+        <label className="block text-sm font-medium text-navy-900">
+          본문
+          <textarea className={input} rows={10} value={content} onChange={(e) => setContent(e.target.value)} />
+        </label>
+      </ContentSection>
+
+      <ContentSection title="준비 과정">
+        <textarea className={input} rows={4} value={preparationProcess} onChange={(e) => setPreparationProcess(e.target.value)} placeholder="미입력" />
+      </ContentSection>
+
+      <ContentSection title="어려웠던 점">
+        <textarea className={input} rows={4} value={difficulties} onChange={(e) => setDifficulties(e.target.value)} placeholder="미입력" />
+      </ContentSection>
+
+      <ContentSection title="후배에게 전하는 말">
+        <textarea className={input} rows={4} value={adviceToJuniors} onChange={(e) => setAdviceToJuniors(e.target.value)} placeholder="미입력" />
+      </ContentSection>
+
+      <ContentSection title="관련 전공과목 및 기타 정보" tone="muted">
+        <p className="text-sm leading-[1.65] text-slate-700">
+          관련 전공과목: {post.relatedCourses?.length ? post.relatedCourses.join(", ") : "미입력"}
+        </p>
+        {post.jobDetail ? <p className="mt-2 whitespace-pre-wrap text-sm leading-[1.65] text-slate-700">직무 상세: {post.jobDetail}</p> : <p className="mt-2 text-sm text-slate-500">직무 상세: 미입력</p>}
+      </ContentSection>
+
+      <ContentSection title="AI 3줄 요약 및 자동 태그" tone="ai">
+        <p className="text-sm text-slate-600">
           상태: {post.aiStatus || "none"} · AI 동의: {post.aiConsent || "미동의"} · 태그 {post.tags?.length || 0}개 · 요약 {post.aiSummary?.length === 3 ? "있음" : "없음"}
         </p>
+        <p className="mt-2 text-[13px] text-slate-500">작성자 원문과 별도로, AI가 생성하거나 관리자가 수정한 내용입니다.</p>
         <label className="mt-4 block text-sm font-medium">
           AI 3줄 요약 (줄마다 1문장)
-          <textarea className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-base leading-[1.65]" rows={3} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />
+          <textarea className={input} rows={3} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />
         </label>
         <label className="mt-4 block text-sm font-medium">
           태그 (쉼표로 구분, 3~7개)
-          <input className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-base" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
+          <input className={input} value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
         </label>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={aiBusy} onClick={saveAiFields} className="rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white disabled:opacity-40">
@@ -155,7 +210,28 @@ export function AdminPostPage() {
             </button>
           ) : null}
         </div>
-      </section>
+      </ContentSection>
+
+      <ContentSection title="공개 동의 및 외부 AI 처리 동의" tone="muted">
+        <p className="text-sm leading-[1.65] text-slate-700">공개동의: {post.consent || "미입력"}</p>
+        <p className="mt-2 text-sm leading-[1.65] text-slate-700">외부 AI 처리 동의: {post.aiConsent || "미입력"}</p>
+      </ContentSection>
+
+      <ContentSection title="관리자 처리">
+        <p className="text-sm text-slate-600">아래 「수정 요청」은 게시글 검토 상태를 바꾸는 관리자 처리입니다. 이용자가 제출한 수정 요청은 위 목록과 신고함에서 처리하세요.</p>
+        <label className="mt-3 block text-sm font-medium">
+          처리 사유
+          <textarea className={input} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {REVIEW_STATUSES.map((s) => (
+            <button key={s} type="button" onClick={() => save(s)} className={`rounded-md px-3 py-2 text-[15px] ${s === status ? "bg-navy-900 text-white" : "border border-slate-300"}`}>
+              {s}
+            </button>
+          ))}
+        </div>
+        {msg && <p className="mt-3 text-sm text-navy-800">{msg}</p>}
+      </ContentSection>
     </section>
   );
 }

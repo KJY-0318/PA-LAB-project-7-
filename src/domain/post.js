@@ -100,11 +100,17 @@ export function normalizePost(raw) {
 export function buildSummary(form) {
   const lines = [];
   if (form.experienceType) lines.push(`${form.experienceType} · ${form.experienceSubtype || form.careerField} 경험을 정리함.`);
-  if (form.shortTip) lines.push(`핵심 팁: ${form.shortTip.slice(0, 40)}`);
   if (form.preparationProcess) lines.push("준비 과정을 단계적으로 기록함.");
   if (form.adviceToJuniors) lines.push("후배에게 전하는 조언을 포함함.");
   while (lines.length < 3) lines.push("제출 내용을 바탕으로 한 규칙 기반 요약입니다.");
   return lines.slice(0, 3);
+}
+
+export function postExcerpt(post) {
+  const summary = Array.isArray(post?.aiSummary) ? post.aiSummary.find((s) => String(s).trim()) : "";
+  if (summary) return summary;
+  const content = String(post?.content || "").replace(/\s+/g, " ").trim();
+  return content.slice(0, 120);
 }
 
 export function relatedPosts(current, posts, limit = 3) {
