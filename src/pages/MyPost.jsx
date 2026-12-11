@@ -4,7 +4,7 @@ import { ContentSection, PreWrap } from "../components/ContentSection";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { formatDate } from "../lib/format";
-import { CLEANUP_PENDING_MESSAGE, deletePostRemote, listPostMedia } from "../lib/postMedia";
+import { CLEANUP_PENDING_MESSAGE, deletePostRemote, mediaRevisionId, watchPostMedia } from "../lib/postMedia";
 import { getMyPost } from "../lib/postRepo";
 import { useApp } from "../store";
 
@@ -14,21 +14,24 @@ export function MyPostPage() {
   const { isAdmin } = useApp();
   const [data, setData] = useState(null);
   const [photos, setPhotos] = useState([]);
+  const [photoError, setPhotoError] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
+    let stop = () => {};
     getMyPost(id)
-      .then(async (next) => {
+      .then((next) => {
         if (cancelled) return;
         setData(next);
-        setPhotos(await listPostMedia(id, next.revision?.id || null));
+        stop = watchPostMedia(id, mediaRevisionId(next.revision), setPhotos, (err) => setPhotoError(err?.message || "사진을 불러오지 못했습니다."));
       })
       .catch((err) => {
         if (!cancelled) setError(err?.message || "게시글을 불러오지 못했습니다.");
       });
     return () => {
       cancelled = true;
+      stop();
     };
   }, [id]);
 
@@ -64,7 +67,8 @@ export function MyPostPage() {
           수정본은 승인 전까지 공개되지 않습니다. 지금 공개 중인 내용은 아래 승인본입니다.
         </p>
       ) : null}
-      <PhotoGallery photos={photos.filter((photo) => photo.published || !data.revision)} />
+      {photoError ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
+      <PhotoGallery photos={photos.filter((photo) => photo.published || !photo.revision_id)} />
       <ContentSection title="본문"><PreWrap>{post.content}</PreWrap></ContentSection>
       <div className="flex flex-wrap gap-2">
         <Link to={`/mypage/posts/${post.id}/edit`} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] text-white">

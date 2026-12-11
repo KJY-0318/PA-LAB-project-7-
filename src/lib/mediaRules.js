@@ -29,6 +29,12 @@ export function photoAcceptError({ mime, size, count }) {
   return "";
 }
 
+export function mediaRevisionId(revision) {
+  if (!revision?.id) return null;
+  if (revision.status === "검토대기" || revision.status === "수정 요청") return revision.id;
+  return null;
+}
+
 export function resubmitSteps({ bodySaved, formDirty, photosTouched, pendingCleanup }) {
   const saveBody = !bodySaved || Boolean(formDirty);
   const syncPhotos = Boolean(photosTouched);

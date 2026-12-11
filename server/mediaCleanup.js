@@ -35,6 +35,37 @@ function payloadOf(data) {
 export const SIGNED_SECONDS = 30;
 export const SERVICE_ROLE_ENV = "SUPABASE_SERVICE_ROLE_KEY";
 
+export function normalizeServiceKey(value) {
+  let key = String(value || "").trim();
+  if ((key.startsWith("\"") && key.endsWith("\"")) || (key.startsWith("'") && key.endsWith("'"))) {
+    key = key.slice(1, -1).trim();
+  }
+  return key;
+}
+
+export function isNewSecretKey(key) {
+  return String(key || "").startsWith("sb_secret_");
+}
+
+export function fetchWithoutSecretBearer(serviceKey, baseFetch = fetch) {
+  return async (input, init = {}) => {
+    const headers = new Headers(init.headers || {});
+    if (isNewSecretKey(serviceKey)) {
+      const auth = headers.get("authorization") || "";
+      if (auth === `Bearer ${serviceKey}`) headers.delete("authorization");
+      if (!headers.has("apikey")) headers.set("apikey", serviceKey);
+    }
+    return baseFetch(input, { ...init, headers });
+  };
+}
+
+function serviceClient(url, serviceKey) {
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: fetchWithoutSecretBearer(serviceKey) },
+  });
+}
+
 export function removedPaths(data) {
   if (!Array.isArray(data)) return [];
   return data.map((item) => item?.name || item?.path).filter((name) => typeof name === "string" && name);
@@ -70,7 +101,7 @@ export async function handleMediaCleanup(req, res) {
   try {
     const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "";
     const anon = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
-    const serviceKey = process.env[SERVICE_ROLE_ENV] || "";
+    const serviceKey = normalizeServiceKey(process.env[SERVICE_ROLE_ENV] || "");
     const token = headerValue(req, "authorization").replace(/^Bearer\s+/i, "").trim();
     if (!url || !anon || !serviceKey) {
       json(res, 500, { ok: false, error: "서버 Storage 설정이 없습니다." });
@@ -101,9 +132,7 @@ export async function handleMediaCleanup(req, res) {
       json(res, claim?.ok ? 200 : 403, { ok: Boolean(claim?.ok), removed: 0, error: claim?.ok ? undefined : "삭제 권한이 없습니다." });
       return;
     }
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
+    const admin = serviceClient(url, serviceKey);
     const removed = await admin.storage.from("post-media").remove(paths);
     if (removed.error && !storageObjectMissing(removed.error)) {
       await Promise.all(paths.map((path) => userClient.rpc("note_media_cleanup_error", { p_path: path, p_error: removed.error.message })));
@@ -159,7 +188,7 @@ export async function handleMediaUrls(req, res) {
   try {
     const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "";
     const anon = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
-    const serviceKey = process.env[SERVICE_ROLE_ENV] || "";
+    const serviceKey = normalizeServiceKey(process.env[SERVICE_ROLE_ENV] || "");
     const token = headerValue(req, "authorization").replace(/^Bearer\s+/i, "").trim();
     if (!url || !anon || !serviceKey) {
       json(res, 500, { ok: false, error: "서버 Storage 설정이 없습니다." });
@@ -180,10 +209,6 @@ export async function handleMediaUrls(req, res) {
       }
       rows = payloadOf(listed.data);
     } else {
-      if (!token) {
-        json(res, 401, { ok: false, error: "로그인이 필요합니다." });
-        return;
-      }
       const listed = await userClient.rpc("list_post_media", {
         p_post_id: body.postId,
         p_revision_id: body.revisionId || null,
@@ -198,9 +223,7 @@ export async function handleMediaUrls(req, res) {
       json(res, 200, { ok: true, items: [] });
       return;
     }
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
+    const admin = serviceClient(url, serviceKey);
     const signed = await admin.storage.from("post-media").createSignedUrls(rows.map((row) => row.path).filter(Boolean), SIGNED_SECONDS);
     if (signed.error) {
       json(res, 502, { ok: false, error: "사진 주소를 만들지 못했습니다." });

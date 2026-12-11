@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ContentSection } from "../components/ContentSection";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
-import { CLEANUP_PENDING_MESSAGE, deletePostRemote, listPostMedia } from "../lib/postMedia";
+import { CLEANUP_PENDING_MESSAGE, deletePostRemote, watchPostMedia } from "../lib/postMedia";
 import { REVIEW_STATUSES } from "../data/constants";
 import { displayAuthor, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
@@ -30,6 +30,7 @@ export function AdminPostPage() {
   const [msg, setMsg] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [photos, setPhotos] = useState([]);
+  const [photoError, setPhotoError] = useState("");
 
   useEffect(() => {
     refreshRef.current(true);
@@ -50,13 +51,12 @@ export function AdminPostPage() {
 
   useEffect(() => {
     if (!id) return undefined;
-    let cancelled = false;
-    listPostMedia(id).then((rows) => {
-      if (!cancelled) setPhotos(rows.filter((row) => row.published && !row.revision_id));
-    });
-    return () => {
-      cancelled = true;
-    };
+    return watchPostMedia(
+      id,
+      null,
+      (rows) => setPhotos(rows.filter((row) => !row.revision_id)),
+      (err) => setPhotoError(err?.message || "사진을 불러오지 못했습니다."),
+    );
   }, [id]);
 
   if (!post) {
@@ -151,6 +151,7 @@ export function AdminPostPage() {
       <p className="text-sm leading-[1.6] text-slate-600">
         관리자 처리 상태: {post.reviewStatus} · 조회수 {post.viewCount || 0} (관리자 열람은 집계하지 않음)
       </p>
+      {photoError ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
       <PhotoGallery photos={photos} />
       <DeletePostButton
         title={post.title}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PhotoGallery } from "../components/PhotoGallery";
-import { listPostMedia } from "../lib/postMedia";
+import { watchPostMedia } from "../lib/postMedia";
 import { changedFields } from "../lib/revisionRules";
 import { useApp } from "../store";
 
@@ -37,6 +37,7 @@ export function AdminRevisionPage() {
   const [busy, setBusy] = useState(false);
   const [publishedPhotos, setPublishedPhotos] = useState([]);
   const [draftPhotos, setDraftPhotos] = useState([]);
+  const [photoError, setPhotoError] = useState("");
 
   useEffect(() => {
     refreshRef.current(true);
@@ -44,15 +45,10 @@ export function AdminRevisionPage() {
 
   useEffect(() => {
     if (!revision?.post_id) return undefined;
-    let cancelled = false;
-    listPostMedia(revision.post_id, revision.id).then((rows) => {
-      if (cancelled) return;
+    return watchPostMedia(revision.post_id, revision.id, (rows) => {
       setPublishedPhotos(rows.filter((row) => row.published && !row.revision_id));
       setDraftPhotos(rows.filter((row) => row.revision_id === revision.id));
-    });
-    return () => {
-      cancelled = true;
-    };
+    }, (err) => setPhotoError(err?.message || "사진을 불러오지 못했습니다."));
   }, [revision?.id, revision?.post_id]);
 
   if (!revision || !post) {
@@ -107,6 +103,7 @@ export function AdminRevisionPage() {
       <Link to="/admin" className="text-[15px] text-accent-600">← 검토 목록</Link>
       <h1 className="mt-3 text-2xl font-bold text-navy-950">수정본 검토</h1>
       <p className="mt-2 text-sm leading-[1.65] text-slate-600">신규 글 검토와 별개입니다. 승인하기 전까지 공개본은 바뀌지 않습니다.</p>
+      {photoError ? <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
       {publishedPhotos.length ? (
         <div className="mt-4">
           <h2 className="mb-2 text-sm font-medium text-navy-900">현재 공개 사진</h2>

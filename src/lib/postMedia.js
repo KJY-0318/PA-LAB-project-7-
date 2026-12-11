@@ -36,6 +36,8 @@ export async function compressImage(file) {
   return blob;
 }
 
+export { mediaRevisionId } from "./mediaRules";
+
 async function requestSignedMedia(body) {
   const supabase = getSupabase();
   const token = supabase ? (await supabase.auth.getSession()).data?.session?.access_token : "";
@@ -43,8 +45,28 @@ async function requestSignedMedia(body) {
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch("/api/media-urls", { method: "POST", headers, body: JSON.stringify(body) });
   const payload = await res.json().catch(() => ({}));
-  if (!res.ok || payload?.ok === false) return [];
+  if (!res.ok || payload?.ok === false) {
+    throw new Error(payload?.error || "사진을 불러오지 못했습니다.");
+  }
   return Array.isArray(payload.items) ? payload.items : [];
+}
+
+export function watchPostMedia(postId, revisionId, onRows, onError) {
+  let stopped = false;
+  async function load() {
+    try {
+      const rows = await listPostMedia(postId, revisionId);
+      if (!stopped) onRows(rows);
+    } catch (err) {
+      if (!stopped) onError(err);
+    }
+  }
+  load();
+  const timer = setInterval(load, 25000);
+  return () => {
+    stopped = true;
+    clearInterval(timer);
+  };
 }
 
 export async function listPostMedia(postId, revisionId = null) {
@@ -54,8 +76,12 @@ export async function listPostMedia(postId, revisionId = null) {
 
 export async function coverUrls(ids) {
   if (!ids?.length) return {};
-  const items = await requestSignedMedia({ kind: "covers", ids });
-  return Object.fromEntries(items.map((row) => [row.post_id, row.url || ""]));
+  try {
+    const items = await requestSignedMedia({ kind: "covers", ids });
+    return Object.fromEntries(items.map((row) => [row.post_id, row.url || ""]));
+  } catch {
+    return {};
+  }
 }
 
 export const CLEANUP_PENDING_MESSAGE = "게시글이 삭제되었습니다. 첨부 사진은 정리 대기 중입니다.";

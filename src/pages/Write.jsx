@@ -5,7 +5,7 @@ import { buildSummary, subtypesFor } from "../domain/post";
 import { displayAuthor } from "../lib/format";
 import { PhotoField } from "../components/PhotoField";
 import { resubmitSteps } from "../lib/mediaRules";
-import { listPostMedia, removePaths, syncPostPhotos } from "../lib/postMedia";
+import { listPostMedia, mediaRevisionId, removePaths, syncPostPhotos } from "../lib/postMedia";
 import { getMyPost, saveMyPost } from "../lib/postRepo";
 import { useApp } from "../store";
 
@@ -56,7 +56,7 @@ export function WritePage() {
         setReviewStatus(data.post.review_status);
         setVersion(data.post.edit_version || 1);
         setRevisionVersion(data.revision?.version ?? null);
-        const media = await listPostMedia(editId, data.revision?.id || null);
+        const media = await listPostMedia(editId, mediaRevisionId(data.revision));
         if (!cancelled) {
           setPhotos(media.map((row) => ({
             id: row.id,
@@ -150,6 +150,13 @@ export function WritePage() {
         if (Number.isInteger(Number(synced?.edit_version))) setVersion(Number(synced.edit_version));
         setRevisionVersion(synced?.revision_version ?? nextRevision);
         setPhotosTouched(false);
+        if (photos.length) {
+          const fresh = await getMyPost(editId);
+          const linked = await listPostMedia(editId, mediaRevisionId(fresh.revision));
+          if (linked.length < photos.length) {
+            throw new Error("사진이 게시글에 연결되지 않았습니다. 저장을 완료로 처리하지 않았습니다.");
+          }
+        }
         if (synced?.cleanupPending) {
           setPendingCleanup(synced.paths || []);
           setError(`본문과 사진 목록은 저장되었습니다. 빼낸 사진 파일은 아직 남아 있습니다. ${synced.cleanupError || ""}`.trim());
@@ -184,6 +191,12 @@ export function WritePage() {
           revisionVersion: null,
           onProgress: (item) => setUploadNote(`${item.name} ${item.status}`),
         });
+        if (photos.length) {
+          const linked = await listPostMedia(result.id, null);
+          if (linked.length < photos.length) {
+            throw new Error("사진이 게시글에 연결되지 않았습니다. 등록을 완료로 처리하지 않았습니다.");
+          }
+        }
         if (synced?.cleanupPending) cleanupNote = ` 빼낸 사진 파일은 아직 남아 있습니다. ${synced.cleanupError || ""}`.trim();
       }
       navigate("/mypage", { state: { notice: `등록했습니다. 검토 상태는 마이페이지에서 확인할 수 있습니다. ${cleanupNote}`.trim() } });

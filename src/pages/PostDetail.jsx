@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ContentSection, PreWrap } from "../components/ContentSection";
 import { PhotoGallery } from "../components/PhotoGallery";
-import { listPostMedia } from "../lib/postMedia";
+import { watchPostMedia } from "../lib/postMedia";
 import { EngagementBar } from "../components/EngagementBar";
 import { TagList } from "../components/TagList";
 import { REPORT_TYPES } from "../data/constants";
@@ -21,16 +21,16 @@ export function PostDetailPage() {
   const [reportBody, setReportBody] = useState("");
   const [reportMsg, setReportMsg] = useState("");
   const [photos, setPhotos] = useState([]);
+  const [photoError, setPhotoError] = useState("");
 
   useEffect(() => {
     if (!post || !isPublicPost(post)) return undefined;
-    let cancelled = false;
-    listPostMedia(post.id).then((rows) => {
-      if (!cancelled) setPhotos(rows);
-    });
-    return () => {
-      cancelled = true;
-    };
+    return watchPostMedia(
+      post.id,
+      null,
+      (rows) => setPhotos(rows.filter((row) => row.published && !row.revision_id)),
+      (err) => setPhotoError(err?.message || "사진을 불러오지 못했습니다."),
+    );
   }, [post?.id]);
 
   useEffect(() => {
@@ -93,6 +93,7 @@ export function PostDetailPage() {
         </ContentSection>
       ) : null}
 
+      {photoError ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
       <PhotoGallery photos={photos} />
 
       <ContentSection title="경험 내용">
