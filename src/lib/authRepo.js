@@ -329,6 +329,21 @@ export async function loginAsGuest() {
   return session;
 }
 
+export async function reloadCurrentSession() {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  const user = data?.session?.user;
+  if (!user) {
+    cached = null;
+    emit();
+    return null;
+  }
+  cached = await profileSession(user);
+  emit();
+  return cached;
+}
+
 export async function setTestMode(enabled) {
   const supabase = getSupabase();
   if (!supabase) throw new AuthError(supabaseConfigError());

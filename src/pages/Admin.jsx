@@ -124,9 +124,14 @@ export function AdminPage() {
       </p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold text-navy-950">관리자 검토</h1>
-        <Link to="/admin/dashboard" className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white">
-          운영현황 대시보드
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/admin/team" className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[15px] font-medium text-navy-900">
+            관리자 관리
+          </Link>
+          <Link to="/admin/dashboard" className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white">
+            운영현황 대시보드
+          </Link>
+        </div>
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <CountLink to="/admin?status=검토대기" label="검토대기 게시글" value={waiting} active={view === "posts" && status === "검토대기"} />
