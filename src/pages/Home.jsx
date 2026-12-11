@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PostCard } from "../components/PostCard";
-import { ALL_SUBTYPES, CAREER_FIELDS, CAMPUS_SUBTYPES, EXPERIENCE_TYPES, PASS_SUBTYPES, SORTS, TAG_PRESETS, YEARS } from "../data/constants";
+import { CAREER_FIELDS, EXPERIENCE_TYPES, SORTS, TAG_PRESETS } from "../data/constants";
 import { isPublicPost, subtypesFor } from "../domain/post";
 import { useApp } from "../store";
 
@@ -19,7 +19,6 @@ function applyFilters(posts, f) {
     if (f.tab !== "전체" && p.experienceType !== f.tab) return false;
     if (f.careerField && p.careerField !== f.careerField) return false;
     if (f.subtype && p.experienceSubtype !== f.subtype) return false;
-    if (f.year && !String(p.createdAt).startsWith(f.year)) return false;
     if (f.tag && !p.tags.includes(f.tag)) return false;
     return matchesQuery(p, f.query);
   });
@@ -47,20 +46,26 @@ function sortPosts(posts, sort, likesOf, viewsOf) {
   return copy;
 }
 
+function filtersFromParams(params) {
+  const tab = EXPERIENCE_TYPES.includes(params.get("tab")) ? params.get("tab") : "전체";
+  const subtypeOptions = subtypesFor(tab);
+  const rawSubtype = params.get("subtype") ?? "";
+  return {
+    query: params.get("q") ?? "",
+    tab,
+    careerField: CAREER_FIELDS.includes(params.get("career")) ? params.get("career") : "",
+    subtype: subtypeOptions.includes(rawSubtype) ? rawSubtype : "",
+    tag: params.get("tag") ?? "",
+    sort: SORTS.some((s) => s.id === params.get("sort")) ? params.get("sort") : "latest",
+  };
+}
+
 export function HomePage() {
   const { store, likesOf, viewsOf } = useApp();
   const [params, setParams] = useSearchParams();
   const [qDraft, setQDraft] = useState(params.get("q") ?? "");
 
-  const filters = {
-    query: params.get("q") ?? "",
-    tab: EXPERIENCE_TYPES.includes(params.get("tab")) ? params.get("tab") : "전체",
-    careerField: CAREER_FIELDS.includes(params.get("career")) ? params.get("career") : "",
-    subtype: ALL_SUBTYPES.includes(params.get("subtype")) ? params.get("subtype") : "",
-    year: YEARS.includes(params.get("year")) ? params.get("year") : "",
-    tag: params.get("tag") ?? "",
-    sort: SORTS.some((s) => s.id === params.get("sort")) ? params.get("sort") : "latest",
-  };
+  const filters = filtersFromParams(params);
 
   function patch(next) {
     const merged = { ...filters, ...next };
@@ -69,20 +74,32 @@ export function HomePage() {
     if (merged.tab !== "전체") p.set("tab", merged.tab);
     if (merged.careerField) p.set("career", merged.careerField);
     if (merged.subtype) p.set("subtype", merged.subtype);
-    if (merged.year) p.set("year", merged.year);
     if (merged.tag) p.set("tag", merged.tag);
     if (merged.sort && merged.sort !== "latest") p.set("sort", merged.sort);
     setParams(p, { replace: true });
   }
 
-  const subtypeOptions = filters.tab === "합격수기" ? PASS_SUBTYPES : filters.tab === "학교생활경험" ? CAMPUS_SUBTYPES : ALL_SUBTYPES;
+  function resetAll() {
+    setQDraft("");
+    setParams(new URLSearchParams(), { replace: true });
+  }
+
+  const subtypeOptions = subtypesFor(filters.tab);
 
   const publicPosts = useMemo(() => store.posts.filter(isPublicPost), [store.posts]);
   const results = useMemo(
     () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf, viewsOf),
-    [publicPosts, filters.query, filters.tab, filters.careerField, filters.subtype, filters.year, filters.tag, filters.sort, likesOf, viewsOf]
+    [publicPosts, filters.query, filters.tab, filters.careerField, filters.subtype, filters.tag, filters.sort, likesOf, viewsOf]
   );
-  const dirty = JSON.stringify({ ...filters, sort: "latest" }) !== JSON.stringify({ query: "", tab: "전체", careerField: "", subtype: "", year: "", tag: "", sort: "latest" });
+  const dirty = Boolean(filters.query.trim() || filters.tab !== "전체" || filters.careerField || filters.subtype || filters.tag);
+
+  const filterChips = [
+    filters.query.trim() ? `검색어: ${filters.query.trim()}` : null,
+    filters.tab !== "전체" ? `경험 유형: ${filters.tab}` : null,
+    filters.careerField ? `진로 분야: ${filters.careerField}` : null,
+    filters.subtype ? `경험 세부 유형: ${filters.subtype}` : null,
+    filters.tag ? `태그: #${filters.tag}` : null,
+  ].filter(Boolean);
 
   return (
     <>
@@ -128,7 +145,7 @@ export function HomePage() {
               key={t}
               type="button"
               onClick={() => {
-                const list = t === "전체" ? ALL_SUBTYPES : subtypesFor(t);
+                const list = subtypesFor(t);
                 patch({ tab: t, subtype: list.includes(filters.subtype) ? filters.subtype : "" });
               }}
               className={`rounded-full px-3 py-1.5 text-[15px] ${filters.tab === t ? "bg-navy-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}
@@ -137,7 +154,7 @@ export function HomePage() {
             </button>
           ))}
         </div>
-        <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-3">
           <label className="text-[14px] font-medium text-slate-600">
             진로 분야
             <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.careerField} onChange={(e) => patch({ careerField: e.target.value })}>
@@ -160,28 +177,14 @@ export function HomePage() {
               ))}
             </select>
           </label>
-          <label className="text-[14px] font-medium text-slate-600">
-            연도
-            <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.year} onChange={(e) => patch({ year: e.target.value })}>
-              <option value="">전체</option>
-              {YEARS.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-end">
+          <div className="flex items-end sm:col-span-2 lg:col-span-1">
             <button
               type="button"
               disabled={!dirty}
-              onClick={() => {
-                setQDraft("");
-                setParams(new URLSearchParams(), { replace: true });
-              }}
+              onClick={resetAll}
               className="h-11 w-full rounded-md border border-slate-300 text-[15px] disabled:opacity-40"
             >
-              필터 초기화
+              검색어·필터 초기화
             </button>
           </div>
         </div>
@@ -211,27 +214,38 @@ export function HomePage() {
             <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
             <p className="mt-1 text-sm text-slate-600">작성자 동의 및 관리자 검토를 마친 게시물입니다.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-slate-600">
-              검색 결과 {results.length}건 · {SORTS.find((s) => s.id === filters.sort)?.label}
-            </p>
-            <label className="text-sm text-slate-600">
-              정렬
-              <select className="ml-2 h-10 rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.sort} onChange={(e) => patch({ sort: e.target.value })}>
-                {SORTS.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <label className="text-sm text-slate-600">
+            정렬
+            <select className="ml-2 h-10 rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.sort} onChange={(e) => patch({ sort: e.target.value })}>
+              {SORTS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <p className="text-base font-semibold text-navy-900">검색 결과 {results.length}건</p>
+          <p className="mt-1 text-sm leading-[1.65] text-slate-600">
+            {filterChips.length ? filterChips.join(" · ") : "검색어와 필터 없이 전체 공개 게시글을 보여 줍니다."}
+          </p>
         </div>
         {results.length === 0 ? (
           <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-base leading-[1.65] text-slate-600">
-            {publicPosts.length === 0 && !dirty
-              ? "아직 등록된 경험정보가 없습니다."
-              : "검색 조건에 맞는 게시물이 없습니다."}
+            {publicPosts.length === 0 && !dirty ? (
+              "아직 등록된 경험정보가 없습니다."
+            ) : (
+              <>
+                <p>선택한 검색어와 필터에 맞는 게시글이 없습니다.</p>
+                <p className="mt-2 text-sm">조건을 바꾸거나 검색어·필터를 초기화해 보세요.</p>
+                {dirty ? (
+                  <button type="button" onClick={resetAll} className="mt-4 rounded-md bg-navy-900 px-4 py-2 text-[15px] text-white">
+                    검색어·필터 초기화
+                  </button>
+                ) : null}
+              </>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

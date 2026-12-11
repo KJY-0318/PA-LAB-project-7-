@@ -1,7 +1,13 @@
+import { VISIBILITY_OPTIONS } from "../data/constants";
+
 export function displayAuthor(post) {
   if (post.visibility === "실명 공개") return post.authorName;
   if (post.visibility === "진로 분야 중심 공개") return `${post.careerField} 분야 선배`;
   return "익명";
+}
+
+export function visibilityLabel(value) {
+  return VISIBILITY_OPTIONS.find((o) => o.value === value)?.label ?? value ?? "미입력";
 }
 
 export function formatDate(value) {

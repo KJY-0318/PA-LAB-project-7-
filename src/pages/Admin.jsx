@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { REVIEW_STATUSES } from "../data/constants";
-import { formatDate, formatDateTime } from "../lib/format";
+import { displayAuthor, formatDate, formatDateTime, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
 
 const AI_LABEL = {
@@ -199,6 +199,9 @@ export function AdminPage() {
                 </Link>
                 <p className="mt-2 text-sm leading-snug text-slate-600">
                   {p.reviewStatus} · {AI_LABEL[p.aiStatus] || "AI 미생성"} · {p.experienceType} · {formatDate(p.createdAt)}
+                </p>
+                <p className="mt-1 text-sm leading-snug text-slate-600">
+                  입력 이름: {p.authorName || "미입력"} · 공개 범위: {visibilityLabel(p.visibility)} · 공개 표시: {displayAuthor(p)}
                 </p>
               </li>
             ))}

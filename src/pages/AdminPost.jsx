@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ContentSection } from "../components/ContentSection";
 import { REVIEW_STATUSES } from "../data/constants";
+import { displayAuthor, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
 
 const input = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base leading-[1.65]";
@@ -149,8 +150,9 @@ export function AdminPostPage() {
           <div>경험 세부 유형: {post.experienceSubtype || "미입력"}</div>
           <div>진로 분야: {post.careerField || "미입력"}</div>
           <div>준비기간: {post.preparationPeriod || "미입력"}</div>
-          <div>공개 범위: {post.visibility || "미입력"}</div>
-          <div>표시 이름: {post.authorName || "미입력"}</div>
+          <div>작성자가 입력한 이름: {post.authorName || "미입력"}</div>
+          <div>공개 범위: {visibilityLabel(post.visibility)} ({post.visibility || "미입력"})</div>
+          <div className="sm:col-span-2">공개 화면 표시 이름: {displayAuthor(post)}</div>
         </dl>
         <label className="mt-4 block text-sm font-medium text-navy-900">
           제목

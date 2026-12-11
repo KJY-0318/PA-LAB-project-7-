@@ -1,4 +1,5 @@
 import {
+  ALL_SUBTYPES,
   CAMPUS_SUBTYPES,
   CAREER_FIELDS,
   CAREER_TO_PASS_SUBTYPE,
@@ -20,7 +21,9 @@ export function isOperationalPost(post) {
 }
 
 export function subtypesFor(type) {
-  return type === "학교생활경험" ? CAMPUS_SUBTYPES : PASS_SUBTYPES;
+  if (type === "학교생활경험") return CAMPUS_SUBTYPES;
+  if (type === "합격수기") return PASS_SUBTYPES;
+  return ALL_SUBTYPES;
 }
 
 export function deriveSubtype(post) {

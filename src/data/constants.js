@@ -31,6 +31,13 @@ export const YEARS = ["2026", "2025"];
 
 export const VISIBILITY = ["실명 공개", "진로 분야 중심 공개", "완전 익명"];
 
+/** UI labels. Stored values stay VISIBILITY for DB compatibility. */
+export const VISIBILITY_OPTIONS = [
+  { value: "실명 공개", label: "입력한 이름으로 공개" },
+  { value: "진로 분야 중심 공개", label: "진로 분야만 공개" },
+  { value: "완전 익명", label: "완전 익명으로 공개" },
+];
+
 export const REVIEW_STATUSES = ["검토대기", "수정 요청", "승인", "반려", "비공개"];
 
 export const REPORT_TYPES = ["오류 신고", "개인정보 노출", "허위 정보", "수정 요청"];

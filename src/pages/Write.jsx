@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY } from "../data/constants";
+import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY_OPTIONS } from "../data/constants";
 import { buildSummary, subtypesFor } from "../domain/post";
+import { displayAuthor } from "../lib/format";
 import { useApp } from "../store";
 
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
@@ -23,7 +24,7 @@ export function WritePage() {
     visibility: "진로 분야 중심 공개",
     consent: "동의",
     aiConsent: "미동의",
-    authorName: "익명",
+    authorName: "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,6 +40,10 @@ export function WritePage() {
     setError("");
     if (!form.title.trim() || !form.content.trim()) {
       setError("제목과 본문을 입력해 주세요.");
+      return;
+    }
+    if (form.visibility === "실명 공개" && !form.authorName.trim()) {
+      setError("입력한 이름으로 공개하려면 작성자 이름을 입력해 주세요.");
       return;
     }
     if (form.consent !== "동의") {
@@ -159,14 +164,28 @@ export function WritePage() {
         <label className="block text-sm font-medium text-navy-900">
           공개 범위
           <select className={field} value={form.visibility} onChange={(e) => set("visibility", e.target.value)}>
-            {VISIBILITY.map((x) => (
-              <option key={x}>{x}</option>
+            {VISIBILITY_OPTIONS.map((x) => (
+              <option key={x.value} value={x.value}>
+                {x.label}
+              </option>
             ))}
           </select>
         </label>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+          <p className="text-sm font-medium text-navy-900">공개 화면 미리보기</p>
+          <p className="mt-1 text-base text-slate-800">작성자: {displayAuthor(form) || "(이름을 입력하면 여기에 표시됩니다)"}</p>
+        </div>
+        {form.visibility === "실명 공개" ? (
+          <p className="text-sm leading-[1.6] text-orange-800">입력한 이름이 메인 페이지와 게시글에 그대로 공개됩니다.</p>
+        ) : null}
         <label className="block text-sm font-medium text-navy-900">
           표시 이름
-          <input className={field} value={form.authorName} onChange={(e) => set("authorName", e.target.value)} />
+          <input
+            className={field}
+            value={form.authorName}
+            onChange={(e) => set("authorName", e.target.value)}
+            placeholder={form.visibility === "실명 공개" ? "예: 홍길동(행정학과)" : "비공개 시 입력하지 않아도 됩니다"}
+          />
         </label>
         <fieldset className="text-sm">
           <legend className="text-sm text-slate-600">공개동의</legend>
