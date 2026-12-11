@@ -62,11 +62,15 @@ export function StoreProvider({ children }) {
   }
 
   useEffect(() => {
-    initAuth().then((s) => {
-      setSession(s);
-      setRuntimeConfig(getRuntimeConfig());
-      setAuthReady(true);
-    });
+    initAuth()
+      .then((s) => {
+        setSession(s);
+        setRuntimeConfig(getRuntimeConfig());
+      })
+      .catch(() => {
+        setSession(getSession());
+      })
+      .finally(() => setAuthReady(true));
     return subscribeAuth(() => setSession(getSession()));
   }, []);
 

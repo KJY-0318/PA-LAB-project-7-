@@ -1,11 +1,13 @@
-import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { useEffect } from "react";
 import { AdminGuard, Layout } from "./components/Layout";
 import { AdminPage } from "./pages/Admin";
 import { AdminPostPage } from "./pages/AdminPost";
 import { DashboardPage } from "./pages/Dashboard";
 import { HomePage } from "./pages/Home";
-import { AdminLoginPage } from "./pages/AdminLogin";
 import { LoginPage } from "./pages/Login";
+import { consumeAuthCallbackPending } from "./lib/authRepo";
+import { useApp } from "./store";
 import { MyPage } from "./pages/MyPage";
 import { SavedPage } from "./pages/Saved";
 import { PostDetailPage } from "./pages/PostDetail";
@@ -14,10 +16,24 @@ import { SubmitDonePage } from "./pages/SubmitDone";
 import { WritePage } from "./pages/Write";
 import { StoreProvider } from "./store";
 
+function PostLoginRedirect() {
+  const { authReady, session } = useApp();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!consumeAuthCallbackPending()) return;
+    if (session?.role === "admin") navigate("/admin", { replace: true });
+  }, [authReady, session, navigate]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <StoreProvider>
       <HashRouter>
+        <PostLoginRedirect />
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<HomePage />} />
@@ -26,7 +42,7 @@ export default function App() {
             <Route path="/submit/:id" element={<SubmitDonePage />} />
             <Route path="/status" element={<StatusPage />} />
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/login/admin" element={<AdminLoginPage />} />
+            <Route path="/login/admin" element={<Navigate to="/login" replace state={{ openPassword: true, from: "/admin" }} />} />
             <Route path="/saved" element={<SavedPage />} />
             <Route path="/mypage" element={<MyPage />} />
             <Route

@@ -8,9 +8,8 @@ const navClass = ({ isActive }) =>
   }`;
 
 export function Layout() {
-  const { isAdmin, isGuest, session, signOut, store, runtimeConfig } = useApp();
+  const { isAdmin, isGuest, session, signOut, store, authReady } = useApp();
   const navigate = useNavigate();
-  const testMode = Boolean(runtimeConfig?.testMode);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -35,15 +34,17 @@ export function Layout() {
             <NavLink to="/saved" className={navClass}>
               저장한 글
             </NavLink>
-            {isAdmin ? (
+            {!authReady ? (
+              <span className="px-3 py-2 text-[15px] text-slate-200">확인 중</span>
+            ) : isAdmin ? (
               <>
-                <NavLink to="/mypage" className={navClass}>
-                  마이페이지
-                </NavLink>
                 <NavLink to="/admin" className={navClass}>
                   관리자 페이지
                 </NavLink>
-                <span className="px-2 text-[13px] text-slate-200">{session.displayName} · 관리자</span>
+                <NavLink to="/mypage" className={navClass}>
+                  마이페이지
+                </NavLink>
+                <span className="px-2 text-[13px] text-slate-200">관리자</span>
                 <button
                   type="button"
                   className="rounded-md px-3 py-2 text-[15px] text-slate-100 hover:bg-white/10 sm:text-base"
@@ -73,19 +74,9 @@ export function Layout() {
                 </button>
               </>
             ) : (
-              <>
-                <NavLink to="/login" className={navClass}>
-                  로그인
-                </NavLink>
-                <NavLink to="/login/admin" state={{ intent: "admin", from: "/admin" }} className={navClass}>
-                  관리자 로그인
-                </NavLink>
-                {testMode ? (
-                  <NavLink to="/login" state={{ from: "/register" }} className={navClass}>
-                    체험하기
-                  </NavLink>
-                ) : null}
-              </>
+              <NavLink to="/login" className={navClass}>
+                로그인
+              </NavLink>
             )}
           </nav>
         </div>
@@ -93,6 +84,9 @@ export function Layout() {
       <main className="flex-1">
         {store?.dbError ? (
           <div className="border-b border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-900">{store.dbError}</div>
+        ) : null}
+        {session?.profileWarning ? (
+          <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm text-amber-950">{session.profileWarning}</div>
         ) : null}
         <Outlet />
       </main>
@@ -110,7 +104,7 @@ export function Layout() {
 }
 
 export function AdminGuard({ children }) {
-  const { isAdmin, authReady, verifyAdmin } = useApp();
+  const { isAdmin, authReady, session, verifyAdmin } = useApp();
   const location = useLocation();
   const [checked, setChecked] = useState(false);
   const [allowed, setAllowed] = useState(false);
@@ -138,7 +132,26 @@ export function AdminGuard({ children }) {
     );
   }
   if (!allowed || !isAdmin) {
-    return <Navigate to="/login/admin" replace state={{ intent: "admin", from: `${location.pathname}${location.search}` }} />;
+    if (session?.profileWarning) {
+      return (
+        <section className="mx-auto max-w-lg px-4 py-16 text-center">
+          <h1 className="text-2xl font-bold text-navy-950">관리자 페이지</h1>
+          <p className="mt-3 text-base leading-[1.65] text-slate-600">{session.profileWarning}</p>
+        </section>
+      );
+    }
+    if (session?.userId) {
+      return (
+        <section className="mx-auto max-w-lg px-4 py-16 text-center">
+          <h1 className="text-2xl font-bold text-navy-950">관리자 페이지</h1>
+          <p className="mt-3 text-base leading-[1.65] text-slate-600">관리자 권한이 없습니다. 권한은 데이터베이스에 지정된 관리자만 사용할 수 있습니다.</p>
+          <Link to="/" className="mt-6 inline-block rounded-lg border border-slate-300 px-4 py-2.5 text-[15px] text-navy-900">
+            메인페이지로 돌아가기
+          </Link>
+        </section>
+      );
+    }
+    return <Navigate to="/login" replace state={{ openPassword: true, from: `${location.pathname}${location.search}` }} />;
   }
   return children;
 }

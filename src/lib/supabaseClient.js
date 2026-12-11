@@ -13,15 +13,17 @@ export function isSupabaseConfigured() {
 
 let client;
 
-export function getSupabase() {
+export function getSupabase(options = {}) {
   if (!isSupabaseConfigured()) return null;
   if (!client) {
     const { url, key } = getSupabaseConfig();
+    const flowType = options.flowType === "pkce" ? "pkce" : "implicit";
     client = createClient(url, key, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        flowType,
       },
     });
   }
