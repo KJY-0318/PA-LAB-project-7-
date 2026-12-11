@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import { DeletePostButton } from "../components/DeletePostButton";
 import { formatDate } from "../lib/format";
+import { deletePostRemote } from "../lib/postMedia";
 import { listMySubmissions } from "../lib/postRepo";
 import { useApp } from "../store";
 
-const FILTERS = ["전체", "검토대기", "승인", "수정 요청", "반려"];
+const FILTERS = ["전체", "검토대기", "승인", "수정 요청", "반려", "비공개"];
 
 export function MyPage() {
   const { session, authReady, isAdmin } = useApp();
@@ -66,7 +68,7 @@ export function MyPage() {
       ) : null}
       {notice ? <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-navy-900">{notice}</p> : null}
       {error ? <p className="mt-4 text-sm text-red-800">{error}</p> : null}
-      <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {FILTERS.map((name) => (
           <button
             key={name}
@@ -105,6 +107,15 @@ export function MyPage() {
                   <Link to={`/mypage/posts/${p.id}/edit`} className="rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white">
                     {p.reviewStatus === "수정 요청" || p.revisionStatus === "수정 요청" ? "수정 후 재제출" : "수정하기"}
                   </Link>
+                  <DeletePostButton
+                    title={p.title}
+                    requireReason={isAdmin}
+                    onConfirm={async (reason) => {
+                      await deletePostRemote(p.id, p.editVersion, reason);
+                      setRows((current) => current.filter((row) => row.id !== p.id));
+                      setNotice("게시글을 삭제했습니다. 목록과 상태별 건수에서 빠졌습니다.");
+                    }}
+                  />
                 </div>
               </li>
             );

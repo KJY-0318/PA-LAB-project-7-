@@ -3,6 +3,7 @@ import { isOperationalPost, normalizePost } from "../domain/post";
 import { isUuid, rowToPost } from "./postMapper";
 import { today } from "./format";
 import { requireAdminAccess } from "./authRepo";
+import { coverUrls } from "./postMedia";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
 import { readJson, writeJson } from "./storage";
 
@@ -72,6 +73,10 @@ export async function loadStore({ admin = false } = {}) {
       ]);
       if (postErr) throw postErr;
       const mapped = (posts ?? []).map(rowToPost).filter(isOperationalPost);
+      const covers = await coverUrls(mapped.map((post) => post.id));
+      mapped.forEach((post) => {
+        if (covers[post.id]) post.coverUrl = covers[post.id];
+      });
       const revisions = await listOpenRevisions();
       return {
         version: 2,
@@ -86,6 +91,10 @@ export async function loadStore({ admin = false } = {}) {
     const { data, error } = await supabase.from("public_posts").select("*").order("created_at", { ascending: false });
     if (error) throw error;
     const mapped = (data ?? []).map(rowToPost).filter(isOperationalPost);
+    const covers = await coverUrls(mapped.map((post) => post.id));
+    mapped.forEach((post) => {
+      if (covers[post.id]) post.coverUrl = covers[post.id];
+    });
     return {
       version: 2,
       posts: mapped,

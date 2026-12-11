@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY_OPTIONS } from "../data/constants";
 import { buildSummary, subtypesFor } from "../domain/post";
 import { displayAuthor } from "../lib/format";
+import { PhotoField } from "../components/PhotoField";
+import { listPostMedia, syncPostPhotos } from "../lib/postMedia";
 import { getMyPost, saveMyPost } from "../lib/postRepo";
 import { useApp } from "../store";
 
@@ -16,6 +18,9 @@ export function WritePage() {
   const [version, setVersion] = useState(1);
   const [revisionVersion, setRevisionVersion] = useState(null);
   const [reviewStatus, setReviewStatus] = useState("");
+  const [photos, setPhotos] = useState([]);
+  const [photosTouched, setPhotosTouched] = useState(false);
+  const [uploadNote, setUploadNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -41,12 +46,22 @@ export function WritePage() {
     }
     let cancelled = false;
     getMyPost(editId)
-      .then((data) => {
+      .then(async (data) => {
         if (cancelled) return;
         const source = data.revision?.body || data.post;
         setReviewStatus(data.post.review_status);
         setVersion(data.post.edit_version || 1);
         setRevisionVersion(data.revision?.version ?? null);
+        const media = await listPostMedia(editId, data.revision?.id || null);
+        if (!cancelled) {
+          setPhotos(media.map((row) => ({
+            id: row.id,
+            caption: row.caption || "",
+            url: row.url,
+            preview: row.url,
+            published: row.published,
+          })));
+        }
         setForm({
           title: source.title || "",
           experienceType: source.experience_type || "합격수기",
@@ -101,8 +116,19 @@ export function WritePage() {
         : resubmit
           ? "수정한 내용을 다시 검토에 제출합니다."
           : "수정 내용을 저장합니다.";
-      if (!window.confirm(message)) return;
+      if (!window.confirm(message)) {
+        setBusy(false);
+        return;
+      }
       await saveMyPost(editId, { ...form, shortTip: "", relatedCourses: form.relatedCourses || [] }, version, revisionVersion);
+      const fresh = await getMyPost(editId);
+      if (photosTouched) {
+        await syncPostPhotos(editId, photos, {
+          version: fresh.post.edit_version,
+          revisionVersion: fresh.revision?.version ?? null,
+          onProgress: (item) => setUploadNote(`${item.name} ${item.status}`),
+        });
+      }
       navigate(`/mypage/posts/${editId}`, { state: { notice: "저장했습니다." } });
       return;
     }
@@ -112,6 +138,13 @@ export function WritePage() {
         relatedCourses: [],
         aiSummary: buildSummary(form),
       });
+      if (photosTouched && result?.id) {
+        await syncPostPhotos(result.id, photos, {
+          version: 1,
+          revisionVersion: null,
+          onProgress: (item) => setUploadNote(`${item.name} ${item.status}`),
+        });
+      }
       navigate("/mypage", { state: { notice: "등록했습니다. 검토 상태는 마이페이지에서 확인할 수 있습니다." } });
     } catch (err) {
       setError(err?.message || "등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
@@ -207,6 +240,8 @@ export function WritePage() {
             </select>
           </label>
         </div>
+        <PhotoField items={photos} onChange={(next) => { setPhotosTouched(true); setPhotos(next); }} />
+        {uploadNote ? <p className="text-sm text-slate-600">{uploadNote}</p> : null}
         <label className="block text-sm font-medium text-navy-900">
           본문
           <textarea className={field} rows={8} value={form.content} onChange={(e) => set("content", e.target.value)} />

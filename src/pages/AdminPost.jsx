@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ContentSection } from "../components/ContentSection";
+import { DeletePostButton } from "../components/DeletePostButton";
+import { PhotoGallery } from "../components/PhotoGallery";
+import { deletePostRemote, listPostMedia } from "../lib/postMedia";
 import { REVIEW_STATUSES } from "../data/constants";
 import { displayAuthor, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
@@ -9,6 +12,7 @@ const input = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py
 
 export function AdminPostPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { store, savePost, generateAi, saveAi, refresh } = useApp();
   const post = store.posts.find((p) => p.id === id);
   const relatedReports = (store.reports || []).filter((r) => r.postId === id);
@@ -23,6 +27,7 @@ export function AdminPostPage() {
   const [tagsText, setTagsText] = useState((post?.tags || []).join(", "));
   const [msg, setMsg] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+  const [photos, setPhotos] = useState([]);
 
   useEffect(() => {
     if (!post) return;
@@ -36,6 +41,17 @@ export function AdminPostPage() {
     setSummaryText((post.aiSummary || []).join("\n"));
     setTagsText((post.tags || []).join(", "));
   }, [post?.id]);
+
+  useEffect(() => {
+    if (!id) return undefined;
+    let cancelled = false;
+    listPostMedia(id).then((rows) => {
+      if (!cancelled) setPhotos(rows.filter((row) => row.published && !row.revision_id));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   if (!post) {
     return (
@@ -128,6 +144,16 @@ export function AdminPostPage() {
       <p className="text-sm leading-[1.6] text-slate-600">
         관리자 처리 상태: {post.reviewStatus} · 조회수 {post.viewCount || 0} (관리자 열람은 집계하지 않음)
       </p>
+      <PhotoGallery photos={photos} />
+      <DeletePostButton
+        title={post.title}
+        requireReason
+        onConfirm={async (deleteReason) => {
+          await deletePostRemote(post.id, post.editVersion, deleteReason);
+          await refresh(true);
+          navigate("/admin");
+        }}
+      />
 
       {relatedReports.length > 0 ? (
         <ContentSection title="이 글에 대한 이용자 신고·수정 요청" tone="muted">

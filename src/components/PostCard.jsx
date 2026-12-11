@@ -11,6 +11,9 @@ export function PostCard({ post }) {
   return (
     <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-accent-500 hover:shadow-md">
       <Link to={`/posts/${post.id}`} state={{ fromSearch: location.search }} className="flex flex-1 flex-col">
+        {post.coverUrl ? (
+          <img src={post.coverUrl} alt="" loading="lazy" className="mb-4 aspect-[16/9] w-full rounded-lg object-cover" />
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <span className="rounded bg-navy-900 px-2 py-0.5 text-[13px] font-medium text-white">{post.experienceType}</span>
           <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.experienceSubtype}</span>

@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { DeletePostButton } from "../components/DeletePostButton";
 import { REVIEW_STATUSES } from "../data/constants";
+import { deletePostRemote } from "../lib/postMedia";
 import { displayAuthor, formatDate, formatDateTime, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
 
@@ -247,6 +249,17 @@ export function AdminPage() {
                 <p className="mt-1 text-sm leading-snug text-slate-600">
                   입력 이름: {p.authorName || "미입력"} · 공개 범위: {visibilityLabel(p.visibility)} · 공개 표시: {displayAuthor(p)}
                 </p>
+                <div className="mt-3">
+                  <DeletePostButton
+                    title={p.title}
+                    requireReason
+                    onConfirm={async (reason) => {
+                      await deletePostRemote(p.id, p.editVersion, reason);
+                      setMsg("게시글을 삭제했습니다.");
+                      await refresh(true);
+                    }}
+                  />
+                </div>
               </li>
             ))}
           </ul>

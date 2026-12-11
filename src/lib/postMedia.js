@@ -1,0 +1,158 @@
+import { getSupabase } from "./supabaseClient";
+import { MAX_PHOTO_BYTES, photoAcceptError, sniffImageMime } from "./mediaRules";
+
+function payloadOf(data) {
+  return typeof data === "string" ? JSON.parse(data) : data;
+}
+
+async function readHead(file) {
+  const buffer = await file.slice(0, 16).arrayBuffer();
+  return new Uint8Array(buffer);
+}
+
+export async function compressImage(file) {
+  const head = await readHead(file);
+  const sniffed = sniffImageMime(head);
+  const error = photoAcceptError({ mime: sniffed, size: file.size, count: 1 });
+  if (error) throw new Error(error);
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { alpha: false });
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+  if (!blob || blob.size <= 0 || blob.size > MAX_PHOTO_BYTES) {
+    throw new Error("사진을 줄인 뒤에도 5MB를 넘습니다. 다른 사진을 선택해 주세요.");
+  }
+  const check = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+  if (sniffImageMime(check) !== "image/jpeg") throw new Error("이미지 형식을 확인하지 못했습니다.");
+  return blob;
+}
+
+async function requestSignedMedia(body) {
+  const supabase = getSupabase();
+  const token = supabase ? (await supabase.auth.getSession()).data?.session?.access_token : "";
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch("/api/media-urls", { method: "POST", headers, body: JSON.stringify(body) });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || payload?.ok === false) return [];
+  return Array.isArray(payload.items) ? payload.items : [];
+}
+
+export async function listPostMedia(postId, revisionId = null) {
+  if (!postId) return [];
+  return requestSignedMedia({ kind: "post", postId, revisionId });
+}
+
+export async function coverUrls(ids) {
+  if (!ids?.length) return {};
+  const items = await requestSignedMedia({ kind: "covers", ids });
+  return Object.fromEntries(items.map((row) => [row.post_id, row.url || ""]));
+}
+
+async function removePaths(paths) {
+  const supabase = getSupabase();
+  const list = (paths || []).filter(Boolean);
+  if (!supabase || !list.length) return;
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token) throw new Error("사진 파일을 삭제하려면 로그인이 필요합니다.");
+  const res = await fetch("/api/media-cleanup", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ paths: list }),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || payload?.ok === false) {
+    throw new Error(payload?.error || "사진 파일 삭제를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+  }
+}
+
+export async function retryMediaCleanup() {
+  const supabase = getSupabase();
+  if (!supabase) return;
+  const { data } = await supabase.rpc("list_media_cleanup");
+  const paths = payloadOf(data);
+  if (Array.isArray(paths) && paths.length) await removePaths(paths);
+}
+
+export async function deletePostRemote(id, version, reason) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc("delete_post", {
+    p_id: id,
+    p_reason: reason || "",
+    p_version: version,
+  });
+  if (error) throw new Error(error.message);
+  const payload = payloadOf(data);
+  if (!payload?.ok) {
+    throw new Error(payload?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "게시글을 삭제할 수 없습니다.");
+  }
+  const paths = Array.isArray(payload.paths) ? payload.paths : [];
+  if (paths.length) await removePaths(paths);
+  return payload;
+}
+
+export async function syncPostPhotos(postId, items, { version, revisionVersion = null, onProgress }) {
+  const supabase = getSupabase();
+  const started = payloadOf((await supabase.rpc("begin_post_media", {
+    p_post_id: postId,
+    p_version: version,
+    p_revision_version: revisionVersion,
+  })).data);
+  if (!started?.ok) {
+    throw new Error(started?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "사진을 수정할 수 없습니다.");
+  }
+  const forRevision = started.mode === "revision";
+  const ready = [];
+  let index = 0;
+  for (const item of items) {
+    if (item.id && !item.file) {
+      ready.push({ id: item.id, caption: item.caption || "" });
+      continue;
+    }
+    onProgress?.({ name: item.name, status: "압축 중" });
+    const blob = await compressImage(item.file);
+    const prepared = payloadOf((await supabase.rpc("prepare_post_media", {
+      p_post_id: postId,
+      p_for_revision: forRevision,
+      p_version: started.edit_version,
+      p_revision_version: started.revision_version,
+    })).data);
+    if (!prepared?.ok) throw new Error(prepared?.code === "limit" ? "사진은 10장까지 첨부할 수 있습니다." : "사진 업로드를 시작하지 못했습니다.");
+    onProgress?.({ name: item.name, status: "업로드 중" });
+    const uploaded = await supabase.storage.from("post-media").upload(prepared.path, blob, {
+      contentType: "image/jpeg",
+      upsert: false,
+    });
+    if (uploaded.error) throw new Error(uploaded.error.message);
+    const finalized = payloadOf((await supabase.rpc("finalize_post_media", {
+      p_id: prepared.id,
+      p_caption: item.caption || "",
+      p_sort: index,
+      p_bytes: blob.size,
+      p_type: "image/jpeg",
+    })).data);
+    if (!finalized?.ok) throw new Error("사진 정보를 저장하지 못했습니다.");
+    ready.push({ id: prepared.id, caption: item.caption || "" });
+    index += 1;
+  }
+  const saved = payloadOf((await supabase.rpc("set_post_media", {
+    p_post_id: postId,
+    p_items: ready,
+    p_version: started.edit_version,
+    p_revision_version: started.revision_version,
+  })).data);
+  if (!saved?.ok) {
+    throw new Error(saved?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "사진 순서를 저장하지 못했습니다.");
+  }
+  if (Array.isArray(saved.paths) && saved.paths.length) await removePaths(saved.paths);
+}

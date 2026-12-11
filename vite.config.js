@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { handleAiRequest } from "./server/aiHandler.js";
+import { handleMediaCleanup, handleMediaUrls } from "./server/mediaCleanup.js";
 
 function aiDevApi() {
   return {
@@ -15,6 +16,12 @@ function aiDevApi() {
         }
         handleAiRequest(req, res).catch((err) => next(err));
       });
+      server.middlewares.use("/api/media-cleanup", (req, res, next) => {
+        handleMediaCleanup(req, res).catch((err) => next(err));
+      });
+      server.middlewares.use("/api/media-urls", (req, res, next) => {
+        handleMediaUrls(req, res).catch((err) => next(err));
+      });
     },
   };
 }
@@ -26,6 +33,7 @@ export default defineConfig(({ mode }) => {
   process.env.VITE_SUPABASE_URL = process.env.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL;
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY =
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   return {
   plugins: [react(), tailwindcss(), aiDevApi()],
   base: "/",

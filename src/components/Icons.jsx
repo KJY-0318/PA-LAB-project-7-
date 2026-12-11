@@ -15,6 +15,16 @@ export function HeartIcon({ filled, className = "h-4 w-4" }) {
   );
 }
 
+export function TrashIcon({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M4 7h16" />
+      <path d="M9 7V5h6v2" />
+      <path d="M8 7l1 13h6l1-13" />
+    </svg>
+  );
+}
+
 export function BookmarkIcon({ filled, className = "h-4 w-4" }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" aria-hidden>

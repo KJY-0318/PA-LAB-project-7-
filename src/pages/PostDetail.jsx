@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ContentSection, PreWrap } from "../components/ContentSection";
+import { PhotoGallery } from "../components/PhotoGallery";
+import { listPostMedia } from "../lib/postMedia";
 import { EngagementBar } from "../components/EngagementBar";
 import { TagList } from "../components/TagList";
 import { REPORT_TYPES } from "../data/constants";
@@ -18,6 +20,18 @@ export function PostDetailPage() {
   const [reportType, setReportType] = useState("오류 신고");
   const [reportBody, setReportBody] = useState("");
   const [reportMsg, setReportMsg] = useState("");
+  const [photos, setPhotos] = useState([]);
+
+  useEffect(() => {
+    if (!post || !isPublicPost(post)) return undefined;
+    let cancelled = false;
+    listPostMedia(post.id).then((rows) => {
+      if (!cancelled) setPhotos(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [post?.id]);
 
   useEffect(() => {
     if (post && isPublicPost(post)) app.recordView(post, { adminReview: false });
@@ -78,6 +92,8 @@ export function PostDetailPage() {
           <TagList tags={post.tags} />
         </ContentSection>
       ) : null}
+
+      <PhotoGallery photos={photos} />
 
       <ContentSection title="경험 내용">
         <PreWrap>{post.content}</PreWrap>
