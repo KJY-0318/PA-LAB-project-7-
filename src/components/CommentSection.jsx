@@ -62,7 +62,7 @@ function CommentForm({ privateChoice, onSubmit, busy, placeholder }) {
   );
 }
 
-function CommentItem({ comment, replies, highlightId, onChanged, onCount }) {
+function CommentItem({ comment, replies, highlightId, onChanged, onCount, nested = false }) {
   const app = useApp();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(comment.body);
@@ -119,14 +119,25 @@ function CommentItem({ comment, replies, highlightId, onChanged, onCount }) {
     }
   }
 
-  const shell = highlighted
-    ? "border-amber-400 bg-amber-50"
-    : comment.redacted || comment.isPrivate
-      ? "border-slate-400 bg-slate-100"
-      : "border-slate-200 bg-slate-50";
+  const shell = comment.deleted
+    ? "py-1"
+    : nested
+    ? highlighted
+      ? "rounded-md bg-amber-50 px-3 py-2"
+      : comment.redacted || comment.isPrivate
+        ? "rounded-md bg-slate-50 px-3 py-2"
+        : "px-1 py-2"
+    : highlighted
+      ? "rounded-xl border border-amber-400 bg-amber-50 p-4 sm:p-5"
+      : comment.redacted || comment.isPrivate
+        ? "rounded-xl border border-slate-300 bg-slate-100 p-4 sm:p-5"
+        : "rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5";
+  const actionClass = nested
+    ? "rounded px-2 py-1 text-[13px] text-slate-600 hover:bg-slate-100"
+    : "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[15px] text-navy-900 shadow-sm";
 
   return (
-    <li id={`comment-${comment.id}`} className={`scroll-mt-24 rounded-xl border p-4 sm:p-5 ${shell}`}>
+    <li id={`comment-${comment.id}`} className={`scroll-mt-24 ${shell}`}>
       {highlighted ? <p className="mb-2 text-[13px] font-medium text-amber-900">신고된 댓글</p> : null}
       {comment.deleted ? (
         <p className="text-sm leading-6 text-slate-500">{highlighted ? "신고된 댓글이 삭제되었습니다." : "삭제된 댓글입니다."}</p>
@@ -150,24 +161,24 @@ function CommentItem({ comment, replies, highlightId, onChanged, onCount }) {
             <span>{formatDateTime(comment.createdAt)}</span>
             {edited(comment) ? <span>수정 {formatDateTime(comment.updatedAt)}</span> : null}
           </div>
-          <p className="mt-3 whitespace-pre-wrap text-base leading-7 text-slate-800">{comment.body}</p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <p className={`whitespace-pre-wrap text-slate-800 ${nested ? "mt-2 text-[15px] leading-6" : "mt-3 text-base leading-7"}`}>{comment.body}</p>
+          <div className={`flex flex-wrap gap-2 ${nested ? "mt-2" : "mt-4"}`}>
             {comment.canReply && app.canSubmit ? (
-              <button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[15px] text-navy-900 shadow-sm" onClick={() => setReplying((v) => !v)}>
+              <button type="button" className={actionClass} onClick={() => setReplying((v) => !v)}>
                 답글 달기
               </button>
             ) : null}
             {comment.canEdit ? (
               <>
-                <button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[15px] text-navy-900 shadow-sm" onClick={() => setEditing((v) => !v)}>
+                <button type="button" className={actionClass} onClick={() => setEditing((v) => !v)}>
                   수정
                 </button>
-                <button type="button" disabled={busy} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[15px] text-slate-600 shadow-sm disabled:opacity-40" onClick={remove}>
+                <button type="button" disabled={busy} className={`${actionClass} disabled:opacity-40`} onClick={remove}>
                   삭제
                 </button>
               </>
             ) : null}
-            <button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[15px] text-navy-900 shadow-sm" onClick={() => setReporting((v) => !v)}>
+            <button type="button" className={actionClass} onClick={() => setReporting((v) => !v)}>
               신고
             </button>
           </div>
@@ -227,9 +238,9 @@ function CommentItem({ comment, replies, highlightId, onChanged, onCount }) {
       ) : null}
       {note ? <p className="mt-2 text-sm text-slate-700">{note}</p> : null}
       {sortedReplies.length ? (
-        <ul className="mt-4 space-y-3 border-l-2 border-navy-900/25 bg-white py-3 pl-3 sm:pl-5">
+        <ul className="mt-3 space-y-1 border-l border-slate-300 pl-3 sm:ml-1 sm:pl-4">
           {sortedReplies.map((reply) => (
-            <CommentItem key={reply.id} comment={reply} replies={[]} highlightId={highlightId} onChanged={onChanged} onCount={onCount} />
+            <CommentItem key={reply.id} comment={reply} replies={[]} highlightId={highlightId} onChanged={onChanged} onCount={onCount} nested />
           ))}
         </ul>
       ) : null}

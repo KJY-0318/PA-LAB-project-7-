@@ -64,6 +64,7 @@ export function HomePage() {
   const { store, likesOf, viewsOf } = useApp();
   const [params, setParams] = useSearchParams();
   const [qDraft, setQDraft] = useState(params.get("q") ?? "");
+  const [heroReady, setHeroReady] = useState(true);
 
   const filters = filtersFromParams(params);
 
@@ -103,112 +104,121 @@ export function HomePage() {
 
   return (
     <>
-      <section className="bg-navy-900 text-white">
-        <div className="mx-auto max-w-6xl px-4 py-10">
-          <p className="text-[13px] tracking-wide text-white">가천대학교 행정학과 · P-실무프로젝트 7조</p>
-          <h1 className="mt-2 text-[2rem] font-bold leading-snug text-white sm:text-[2.125rem]" style={{ color: "#FFFFFF" }}>
-            선후배의 경험정보를 한곳에서 찾아보세요
-          </h1>
-          <p className="mt-3 max-w-2xl text-[17px] leading-[1.65] text-white" style={{ color: "#FFFFFF" }}>
-            선배들은 어떻게 진로를 준비했을까요? 다양한 합격수기와 대학생활 이야기를 만나보세요.
+      <section className="relative min-h-[34rem] overflow-hidden bg-navy-900 text-white sm:min-h-[38rem]">
+        {heroReady ? (
+          <img
+            src="/images/law-college-hero.png"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-[center_30%] sm:object-[center_40%]"
+            onError={() => setHeroReady(false)}
+          />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-b from-navy-950/50 via-navy-900/40 to-navy-950/75" aria-hidden="true" />
+        <div className="relative mx-auto flex min-h-[34rem] max-w-6xl flex-col justify-end px-4 py-8 text-left sm:min-h-[38rem] sm:py-10">
+          <p className="text-[13px] tracking-wide text-white/90">가천대학교 행정학과</p>
+          <h1 className="mt-2 max-w-3xl text-[1.7rem] font-bold leading-snug text-white sm:text-[2.25rem]">행정학과 경험정보 통합 플랫폼</h1>
+          <p className="mt-3 max-w-2xl text-base leading-7 text-white sm:text-[17px]">
+            선배들의 경험과 정보를 통해 나에게 필요한 진로와 학교생활의 길을 찾아보세요.
           </p>
-        </div>
-      </section>
-      <section className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-          <form
-            className="flex flex-col gap-3 sm:flex-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              patch({ query: qDraft });
-            }}
-          >
-            <label className="sr-only" htmlFor="experience-search">
-              경험정보 검색
-            </label>
-            <input
-              id="experience-search"
-              value={qDraft}
-              onChange={(e) => setQDraft(e.target.value)}
-              className="h-11 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-base outline-none focus:border-accent-500"
-              placeholder="관심 있는 키워드를 입력해 보세요"
-            />
-            <button type="submit" className="h-11 shrink-0 rounded-md bg-navy-900 px-4 text-base text-white">
-              검색
-            </button>
-          </form>
-          <p className="mt-3 text-[13px] leading-[1.6] text-slate-600 sm:text-sm">관심 있는 키워드를 입력하거나 검색 조건을 선택해 보세요.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {["전체", ...EXPERIENCE_TYPES].map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => {
-                const list = subtypesFor(t);
-                patch({ tab: t, subtype: list.includes(filters.subtype) ? filters.subtype : "" });
+          <div className="mt-6 rounded-xl border border-white/40 bg-white/95 p-4 text-slate-800 shadow-sm sm:p-5">
+            <form
+              className="flex flex-col gap-3 sm:flex-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                patch({ query: qDraft });
               }}
-              className={`rounded-full px-3 py-1.5 text-[15px] ${filters.tab === t ? "bg-navy-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}
             >
-              {t}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="text-[14px] font-medium text-slate-600">
-            진로 분야
-            <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.careerField} onChange={(e) => patch({ careerField: e.target.value })}>
-              <option value="">전체</option>
-              {CAREER_FIELDS.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
+              <label className="sr-only" htmlFor="experience-search">
+                경험정보 검색
+              </label>
+              <div className="relative min-w-0 flex-1">
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500">
+                  <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                <input
+                  id="experience-search"
+                  value={qDraft}
+                  onChange={(e) => setQDraft(e.target.value)}
+                  className="h-11 w-full rounded-md border border-slate-300 bg-white pl-10 pr-3 text-base text-slate-900 outline-none focus:border-accent-500"
+                  placeholder="제목, 본문, 키워드로 검색"
+                />
+              </div>
+              <button type="submit" className="h-11 shrink-0 rounded-md bg-navy-900 px-4 text-base text-white">
+                검색
+              </button>
+            </form>
+            <p className="mt-3 text-[13px] leading-[1.6] text-slate-600 sm:text-sm">제목, 본문, 키워드로 경험정보를 찾을 수 있습니다.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {["전체", ...EXPERIENCE_TYPES].map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    const list = subtypesFor(t);
+                    patch({ tab: t, subtype: list.includes(filters.subtype) ? filters.subtype : "" });
+                  }}
+                  className={`rounded-full px-3 py-1.5 text-[15px] ${filters.tab === t ? "bg-navy-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}
+                >
+                  {t}
+                </button>
               ))}
-            </select>
-          </label>
-          <label className="text-[14px] font-medium text-slate-600">
-            경험 세부 유형
-            <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.subtype} onChange={(e) => patch({ subtype: e.target.value })}>
-              <option value="">전체</option>
-              {subtypeOptions.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="text-[14px] font-medium text-slate-600">
+                진로 분야
+                <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.careerField} onChange={(e) => patch({ careerField: e.target.value })}>
+                  <option value="">전체</option>
+                  {CAREER_FIELDS.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-[14px] font-medium text-slate-600">
+                경험 세부 유형
+                <select className="mt-1.5 h-11 w-full rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.subtype} onChange={(e) => patch({ subtype: e.target.value })}>
+                  <option value="">전체</option>
+                  {subtypeOptions.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex items-end sm:col-span-2 lg:col-span-1">
+                <button
+                  type="button"
+                  disabled={!dirty}
+                  onClick={resetAll}
+                  className="h-11 w-full rounded-md border border-slate-300 bg-white text-[15px] text-navy-900 disabled:opacity-40"
+                >
+                  검색어·필터 초기화
+                </button>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {filters.tag && !TAG_PRESETS.includes(filters.tag) ? (
+                <button type="button" onClick={() => patch({ tag: "" })} className="rounded-full bg-accent-500 px-3 py-1.5 text-[13px] text-white">
+                  #{filters.tag}
+                </button>
+              ) : null}
+              {TAG_PRESETS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => patch({ tag: filters.tag === t ? "" : t })}
+                  className={`rounded-full px-3 py-1.5 text-[13px] ${filters.tag === t ? "bg-accent-500 text-white" : "bg-slate-100 text-slate-700"}`}
+                >
+                  #{t}
+                </button>
               ))}
-            </select>
-          </label>
-          <div className="flex items-end sm:col-span-2 lg:col-span-1">
-            <button
-              type="button"
-              disabled={!dirty}
-              onClick={resetAll}
-              className="h-11 w-full rounded-md border border-slate-300 text-[15px] disabled:opacity-40"
-            >
-              검색어·필터 초기화
-            </button>
+            </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {filters.tag && !TAG_PRESETS.includes(filters.tag) ? (
-            <button
-              type="button"
-              onClick={() => patch({ tag: "" })}
-              className="rounded-full bg-accent-500 px-3 py-1.5 text-[13px] text-white"
-            >
-              #{filters.tag}
-            </button>
-          ) : null}
-          {TAG_PRESETS.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => patch({ tag: filters.tag === t ? "" : t })}
-              className={`rounded-full px-3 py-1.5 text-[13px] ${filters.tag === t ? "bg-accent-500 text-white" : "bg-slate-100 text-slate-700"}`}
-            >
-              #{t}
-            </button>
-          ))}
-        </div>
+      </section>
+      <section className="mx-auto max-w-6xl space-y-5 px-4 py-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
@@ -248,7 +258,7 @@ export function HomePage() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {results.map((p) => (
               <PostCard key={p.id} post={p} />
             ))}
