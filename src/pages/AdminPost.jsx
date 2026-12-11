@@ -54,7 +54,7 @@ export function AdminPostPage() {
       await savePost(post, { title, content, reviewStatus: nextStatus, reviewReason: reason });
       setStatus(nextStatus);
       setMsg("저장되었습니다.");
-      if (nextStatus === "승인" && post.aiConsent === "동의") {
+      if (nextStatus === "승인") {
         setAiBusy(true);
         try {
           const result = await generateAi(post.id, { force: false });

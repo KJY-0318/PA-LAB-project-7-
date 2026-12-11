@@ -176,7 +176,7 @@ export function WritePage() {
           <legend className="text-sm text-slate-600">공개동의</legend>
           {["동의", "미동의"].map((c) => (
             <label key={c} className="mr-4">
-              <input type="radio" checked={form.consent === c} onChange={() => set("consent", c)} /> {c}
+              <input type="radio" name="consent" checked={form.consent === c} onChange={() => set("consent", c)} /> {c}
             </label>
           ))}
         </fieldset>
@@ -187,7 +187,7 @@ export function WritePage() {
           </p>
           {["동의", "미동의"].map((c) => (
             <label key={c} className="mr-4">
-              <input type="radio" checked={form.aiConsent === c} onChange={() => set("aiConsent", c)} /> {c}
+              <input type="radio" name="aiConsent" checked={form.aiConsent === c} onChange={() => set("aiConsent", c)} /> {c}
             </label>
           ))}
         </fieldset>

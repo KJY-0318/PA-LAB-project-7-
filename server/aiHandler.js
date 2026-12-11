@@ -5,98 +5,110 @@ import { uniqueTags } from "./aiValidate.js";
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
   res.end(JSON.stringify(body));
 }
 
-function readBody(req) {
-  if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
-  if (typeof req.body === "string") {
-    try {
-      return Promise.resolve(JSON.parse(req.body || "{}"));
-    } catch {
-      return Promise.resolve({});
+function safeMessage(err) {
+  let msg = String(err?.message || err || "서버 오류");
+  msg = msg.replace(/sk-[A-Za-z0-9_-]+/g, "[redacted]");
+  msg = msg.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]");
+  return msg.slice(0, 300);
+}
+
+function headerValue(req, name) {
+  const raw = req.headers?.[name] ?? req.headers?.[name.toLowerCase()] ?? "";
+  return String(Array.isArray(raw) ? raw[0] : raw);
+}
+
+function parseJsonText(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return {};
+  return JSON.parse(text);
+}
+
+async function readBody(req) {
+  const existing = req.body;
+  if (Buffer.isBuffer(existing)) return parseJsonText(existing.toString("utf8"));
+  if (typeof existing === "string") return parseJsonText(existing);
+  if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+    if (existing.type === "Buffer" && Array.isArray(existing.data)) {
+      return parseJsonText(Buffer.from(existing.data).toString("utf8"));
     }
+    return existing;
   }
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => {
-      const raw = Buffer.concat(chunks).toString("utf8");
-      if (!raw) return resolve({});
-      try {
-        resolve(JSON.parse(raw));
-      } catch (err) {
-        reject(err);
-      }
-    });
-    req.on("error", reject);
-  });
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  return parseJsonText(Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8"));
 }
 
 function supabaseFromReq(req) {
-  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
-  const auth = req.headers.authorization || req.headers.Authorization || "";
-  if (!url || !key) throw new Error("Supabase 환경변수가 없습니다.");
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "";
+  const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
+  const rawAuth = headerValue(req, "authorization");
+  const token = rawAuth.replace(/^Bearer\s+/i, "").trim();
+  if (!url || !key) throw Object.assign(new Error("Supabase 환경변수가 없습니다."), { status: 500 });
+  if (!token) throw Object.assign(new Error("관리자 로그인이 필요합니다."), { status: 401 });
   return createClient(url, key, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false, autoRefreshToken: false },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
   });
 }
 
 async function requireAdmin(supabase) {
   const { data, error } = await supabase.rpc("is_admin");
-  if (error) throw new Error(error.message);
-  if (!data) {
-    const err = new Error("관리자만 사용할 수 있습니다.");
-    err.status = 403;
-    throw err;
-  }
+  if (error) throw Object.assign(new Error(`관리자 확인 실패: ${error.message}`), { status: 403 });
+  if (!data) throw Object.assign(new Error("관리자만 사용할 수 있습니다."), { status: 403 });
 }
 
 function eligible(post) {
   return post?.consent === "동의" && post?.review_status === "승인" && post?.ai_consent === "동의";
 }
 
+async function writePost(supabase, postId, patch) {
+  const { data, error } = await supabase.from("posts").update(patch).eq("id", postId).select("id, ai_status").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("AI 결과를 저장하지 못했습니다. 관리자 권한 또는 RLS를 확인해 주세요.");
+  return data;
+}
+
 async function generateOne(supabase, postId, { force = false } = {}) {
   const { data: post, error } = await supabase.from("posts").select("*").eq("id", postId).maybeSingle();
   if (error) throw new Error(error.message);
-  if (!post) {
-    const err = new Error("게시글을 찾을 수 없습니다.");
-    err.status = 404;
-    throw err;
-  }
+  if (!post) throw Object.assign(new Error("게시글을 찾을 수 없습니다."), { status: 404 });
   if (!eligible(post)) {
-    return { ok: false, skipped: true, reason: "공개동의·승인·AI처리 동의가 모두 필요합니다.", id: postId };
+    return {
+      ok: false,
+      skipped: true,
+      reason: `공개동의·승인·AI처리 동의가 모두 필요합니다. (공개=${post.consent || "없음"}, 상태=${post.review_status || "없음"}, AI동의=${post.ai_consent || "없음"})`,
+      id: postId,
+    };
   }
   const hash = hashContent(post);
   if (!force && post.ai_content_hash === hash && post.ai_status === "ready" && Array.isArray(post.ai_summary) && post.ai_summary.length === 3) {
     return { ok: true, skipped: true, reason: "내용이 같아 재생성하지 않았습니다.", id: postId };
   }
 
-  await supabase.from("posts").update({ ai_status: "pending" }).eq("id", postId);
+  await writePost(supabase, postId, { ai_status: "pending" });
   try {
     const result = await generateSummaryAndTags(post);
-    const { error: upErr } = await supabase
-      .from("posts")
-      .update({
-        ai_summary: result.summary,
-        ai_tags: result.tags,
-        tags: result.tags,
-        ai_generated_at: new Date().toISOString(),
-        ai_status: "ready",
-        ai_content_hash: hash,
-        summary_source: "openai",
-      })
-      .eq("id", postId);
-    if (upErr) throw upErr;
+    await writePost(supabase, postId, {
+      ai_summary: result.summary,
+      ai_tags: result.tags,
+      tags: result.tags,
+      ai_generated_at: new Date().toISOString(),
+      ai_status: "ready",
+      ai_content_hash: hash,
+      summary_source: "openai",
+    });
     return { ok: true, skipped: false, id: postId, summary: result.summary, tags: result.tags };
   } catch (err) {
-    await supabase
-      .from("posts")
-      .update({ ai_status: "failed" })
-      .eq("id", postId);
-    return { ok: false, skipped: false, id: postId, error: err.message || String(err) };
+    try {
+      await writePost(supabase, postId, { ai_status: "failed" });
+    } catch {
+      /* 상태 저장 실패는 원인 메시지보다 우선하지 않음 */
+    }
+    return { ok: false, skipped: false, id: postId, error: safeMessage(err) };
   }
 }
 
@@ -104,6 +116,15 @@ export async function handleAiRequest(req, res) {
   if (req.method === "OPTIONS") {
     res.statusCode = 204;
     res.end();
+    return;
+  }
+  if (req.method === "GET") {
+    json(res, 200, {
+      ok: true,
+      openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
+      supabaseConfigured: Boolean(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL),
+      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+    });
     return;
   }
   if (req.method !== "POST") {
@@ -127,17 +148,13 @@ export async function handleAiRequest(req, res) {
         json(res, 400, { ok: false, error: "태그는 3~7개여야 합니다." });
         return;
       }
-      const { error } = await supabase
-        .from("posts")
-        .update({
-          ai_summary: summary,
-          tags,
-          ai_tags: tags,
-          ai_status: "ready",
-          summary_source: "admin",
-        })
-        .eq("id", body.postId);
-      if (error) throw error;
+      await writePost(supabase, body.postId, {
+        ai_summary: summary,
+        tags,
+        ai_tags: tags,
+        ai_status: "ready",
+        summary_source: "admin",
+      });
       json(res, 200, { ok: true, summary, tags });
       return;
     }
@@ -167,6 +184,7 @@ export async function handleAiRequest(req, res) {
     const result = await generateOne(supabase, body.postId, { force: Boolean(body.force) });
     json(res, result.ok || result.skipped ? 200 : 422, result);
   } catch (err) {
-    json(res, err.status || 500, { ok: false, error: err.message || "서버 오류" });
+    const status = err.status || (String(err?.message || "").includes("JSON") ? 400 : 500);
+    json(res, status, { ok: false, error: safeMessage(err) });
   }
 }

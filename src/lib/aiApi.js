@@ -15,12 +15,18 @@ export async function requestAi(body) {
     headers,
     body: JSON.stringify(body),
   });
-  const payload = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let payload = {};
+  try {
+    payload = text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error(`AI 서버가 JSON을 반환하지 않았습니다. (HTTP ${res.status})`);
+  }
   if (!res.ok && !payload.skipped) {
-    throw new Error(payload.error || payload.reason || "AI 요청에 실패했습니다.");
+    throw new Error(payload.error || payload.reason || `AI 요청에 실패했습니다. (HTTP ${res.status})`);
   }
   if (payload.ok === false && !payload.skipped) {
-    throw new Error(payload.error || payload.reason || "AI 요청에 실패했습니다.");
+    throw new Error(payload.error || payload.reason || `AI 요청에 실패했습니다. (HTTP ${res.status})`);
   }
   return payload;
 }
