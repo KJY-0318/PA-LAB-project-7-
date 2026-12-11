@@ -90,14 +90,14 @@ export function MyPage() {
       ) : (
         <ul className="mt-6 space-y-3">
           {visible.map((p) => {
-            const reason = p.revisionReason || p.reviewReason;
-            const showReason = p.reviewStatus === "수정 요청" || p.reviewStatus === "반려" || p.revisionStatus === "수정 요청" || p.revisionStatus === "반려";
+            const approved = p.reviewStatus === "승인";
+            const reason = approved ? "" : p.reviewReason;
+            const showReason = !approved && (p.reviewStatus === "수정 요청" || p.reviewStatus === "반려") && reason;
             return (
               <li key={p.id} className="rounded-xl border border-slate-200 bg-white p-4">
                 <Link to={`/mypage/posts/${p.id}`} className="text-lg font-semibold text-navy-900">{p.title}</Link>
                 <p className="mt-2 text-sm text-slate-600">
                   제출 {formatDate(p.createdAt)} · 최근 수정 {formatDate(p.updatedAt || p.createdAt)} · {p.reviewStatus}
-                  {p.revisionStatus ? ` · 수정본 ${p.revisionStatus}` : ""}
                 </p>
                 {p.photoCount > 0 ? (
                   <p className="mt-2 inline-flex items-center gap-1 text-sm text-slate-600">
@@ -113,7 +113,7 @@ export function MyPage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link to={`/mypage/posts/${p.id}`} className="rounded-md border border-slate-300 px-3 py-2 text-[15px] text-navy-900">상세 보기</Link>
                   <Link to={`/mypage/posts/${p.id}/edit`} className="rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white">
-                    {p.reviewStatus === "수정 요청" || p.revisionStatus === "수정 요청" ? "수정 후 재제출" : "수정하기"}
+                    {p.reviewStatus === "수정 요청" ? "수정 후 재제출" : "수정하기"}
                   </Link>
                   <DeletePostButton
                     title={p.title}

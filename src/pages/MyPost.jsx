@@ -62,24 +62,19 @@ export function MyPostPage() {
     return <section className="mx-auto max-w-3xl px-4 py-16 text-center text-slate-600">불러오는 중입니다.</section>;
   }
   const post = data.post;
-  const reason = data.revision?.review_reason || post.review_reason;
+  const approved = post.review_status === "승인";
+  const reason = approved ? "" : post.review_reason;
   return (
     <article className="mx-auto max-w-3xl space-y-6 px-4 py-8">
       <Link to="/mypage" className="text-[15px] text-accent-600">← 마이페이지</Link>
       <header>
         <p className="text-sm text-slate-600">
           {post.review_status} · 제출 {formatDate(post.created_at)} · 최근 수정 {formatDate(post.updated_at)}
-          {data.revision ? ` · 수정본 ${data.revision.status}` : ""}
         </p>
         <h1 className="mt-2 text-2xl font-bold text-navy-950">{post.title}</h1>
       </header>
-      {reason && (post.review_status === "수정 요청" || post.review_status === "반려" || data.revision?.status === "수정 요청" || data.revision?.status === "반려") ? (
+      {reason && (post.review_status === "수정 요청" || post.review_status === "반려") ? (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm leading-[1.65] text-amber-950">검토 사유: {reason}</p>
-      ) : null}
-      {post.review_status === "승인" && (data.revision?.status === "검토대기" || data.revision?.status === "수정 요청") ? (
-        <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm leading-[1.65] text-slate-700">
-          이전에 제출한 수정본이 남아 있습니다. 지금 공개 중인 내용은 현재 승인본이며, 수정하면 재검토 없이 공개본에 반영됩니다. 이전 수정본은 그 내용을 덮어쓰지 않습니다.
-        </p>
       ) : null}
       {photoState === "loading" ? <p className="text-sm text-slate-600">사진을 불러오는 중</p> : null}
       {photoState === "empty" ? <p className="text-sm text-slate-600">첨부된 사진이 없습니다.</p> : null}

@@ -122,7 +122,7 @@ export function AdminPage() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-8">
       <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm leading-[1.6] text-slate-600">
-        학생용 메인에는 공개동의+승인 글만 보입니다. 신규 글 검토와 작성자 수정본 검토는 따로 관리하고, 이용자 신고와 섞지 않습니다.
+        학생용 메인에는 공개동의+승인 글만 보입니다. 신규 글 검토와 이용자 신고는 따로 관리합니다.
       </p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold text-navy-950">관리자 검토</h1>
@@ -144,20 +144,6 @@ export function AdminPage() {
         <CountLink to="/admin?view=inbox&rs=처리완료" label="처리 완료 신고·요청" value={doneInbox.length} active={view === "inbox" && reportStatus === "처리완료"} />
         <CountLink to="/admin?ai=failed" label="AI 생성 실패" value={aiFailed} active={view === "posts" && aiFilter === "failed"} warn />
       </div>
-      {(store.revisions || []).length ? (
-        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-sm font-medium text-navy-900">작성자 수정본 {store.revisions.length}건</p>
-          <ul className="mt-2 space-y-2">
-            {store.revisions.map((revision) => (
-              <li key={revision.id}>
-                <Link to={`/admin/revisions/${revision.id}`} className="text-[15px] text-accent-600">
-                  {revision.body?.title || revision.published_title} · 공개본과 비교
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
       <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
         <p className="text-sm font-medium text-navy-900">테스트 모드 {runtimeConfig?.testMode ? "켜짐" : "꺼짐"}</p>
         <p className="mt-1 text-sm leading-[1.6] text-slate-600">

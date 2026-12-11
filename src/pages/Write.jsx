@@ -52,7 +52,7 @@ export function WritePage() {
     getMyPost(editId)
       .then(async (data) => {
         if (cancelled) return;
-        const source = data.revision?.body || data.post;
+        const source = data.post.review_status === "승인" ? data.post : (data.revision?.body || data.post);
         setReviewStatus(data.post.review_status);
         setVersion(data.post.edit_version || 1);
         setRevisionVersion(data.revision?.version ?? null);

@@ -4,7 +4,6 @@ import { AdminGuard, Layout } from "./components/Layout";
 import { AdminPage } from "./pages/Admin";
 import { AdminPostPage } from "./pages/AdminPost";
 import { AdminTeamPage } from "./pages/AdminTeam";
-import { AdminRevisionPage } from "./pages/AdminRevision";
 import { MyPostPage } from "./pages/MyPost";
 import { DashboardPage } from "./pages/Dashboard";
 import { HomePage } from "./pages/Home";
@@ -98,14 +97,6 @@ export default function App() {
               element={
                 <AdminGuard>
                   <AdminTeamPage />
-                </AdminGuard>
-              }
-            />
-            <Route
-              path="/admin/revisions/:id"
-              element={
-                <AdminGuard>
-                  <AdminRevisionPage />
                 </AdminGuard>
               }
             />
