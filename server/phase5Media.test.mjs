@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canDeletePost, photoAcceptError, sniffImageMime, visibleMedia } from "../src/lib/mediaRules.js";
-import { SERVICE_ROLE_ENV, confirmedCleanupPaths, removedPaths, storageObjectMissing } from "./mediaCleanup.js";
+import { canDeletePost, photoAcceptError, resubmitSteps, sniffImageMime, visibleMedia } from "../src/lib/mediaRules.js";
+import { SERVICE_ROLE_ENV, confirmedCleanupPaths, removedPaths, storageDetail, storageObjectMissing } from "./mediaCleanup.js";
 
 assert.equal(sniffImageMime(Uint8Array.from([0xff, 0xd8, 0xff, 0x00])), "image/jpeg");
 assert.equal(sniffImageMime(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
@@ -39,7 +39,13 @@ assert.deepEqual(confirmedCleanupPaths(["a", "b"], [], ["a", "b"]), []);
 assert.deepEqual(confirmedCleanupPaths(["a", "b"], [], []), ["a", "b"]);
 assert.deepEqual(confirmedCleanupPaths(["a", "b"], [{ name: "a" }], ["b"]), ["a"]);
 assert.equal(storageObjectMissing({ message: "Object not found", statusCode: 404 }), true);
+assert.deepEqual(resubmitSteps({ bodySaved: false, formDirty: true, photosTouched: false, pendingCleanup: [] }), { saveBody: true, syncPhotos: false, retryCleanup: false });
+assert.deepEqual(resubmitSteps({ bodySaved: true, formDirty: false, photosTouched: false, pendingCleanup: [] }), { saveBody: false, syncPhotos: false, retryCleanup: false });
+assert.deepEqual(resubmitSteps({ bodySaved: true, formDirty: false, photosTouched: true, pendingCleanup: [] }), { saveBody: false, syncPhotos: true, retryCleanup: false });
+assert.deepEqual(resubmitSteps({ bodySaved: true, formDirty: false, photosTouched: false, pendingCleanup: ["p/a.jpg"] }), { saveBody: false, syncPhotos: false, retryCleanup: true });
 assert.equal(storageObjectMissing({ message: "permission denied" }), false);
+assert.equal(storageDetail({ message: "Invalid Compact JWS" }), "Invalid Compact JWS");
+assert.equal(storageDetail({ message: "bad service_role token" }), "Storage 인증에 실패했습니다.");
 
 const sql = readFileSync(new URL("../supabase/phase5-post-media-delete.sql", import.meta.url), "utf8");
 const rollback = readFileSync(new URL("../supabase/phase5-post-media-delete-rollback.sql", import.meta.url), "utf8");

@@ -60,7 +60,7 @@ export async function coverUrls(ids) {
 
 export const CLEANUP_PENDING_MESSAGE = "게시글이 삭제되었습니다. 첨부 사진은 정리 대기 중입니다.";
 
-async function removePaths(paths) {
+export async function removePaths(paths) {
   const supabase = getSupabase();
   const list = (paths || []).filter(Boolean);
   if (!supabase || !list.length) return;
@@ -139,13 +139,23 @@ export async function syncPostPhotos(postId, items, { version, revisionVersion =
       p_version: started.edit_version,
       p_revision_version: started.revision_version,
     })).data);
-    if (!prepared?.ok) throw new Error(prepared?.code === "limit" ? "사진은 10장까지 첨부할 수 있습니다." : "사진 업로드를 시작하지 못했습니다.");
+    if (!prepared?.ok) {
+      const error = new Error(prepared?.code === "limit" ? "사진은 10장까지 첨부할 수 있습니다." : "사진 업로드를 시작하지 못했습니다.");
+      error.editVersion = started.edit_version;
+      error.revisionVersion = started.revision_version;
+      throw error;
+    }
     onProgress?.({ name: item.name, status: "업로드 중" });
     const uploaded = await supabase.storage.from("post-media").upload(prepared.path, blob, {
       contentType: "image/jpeg",
       upsert: false,
     });
-    if (uploaded.error) throw new Error(uploaded.error.message);
+    if (uploaded.error) {
+      const error = new Error(uploaded.error.message);
+      error.editVersion = started.edit_version;
+      error.revisionVersion = started.revision_version;
+      throw error;
+    }
     const finalized = payloadOf((await supabase.rpc("finalize_post_media", {
       p_id: prepared.id,
       p_caption: item.caption || "",
@@ -153,7 +163,12 @@ export async function syncPostPhotos(postId, items, { version, revisionVersion =
       p_bytes: blob.size,
       p_type: "image/jpeg",
     })).data);
-    if (!finalized?.ok) throw new Error("사진 정보를 저장하지 못했습니다.");
+    if (!finalized?.ok) {
+      const error = new Error("사진 정보를 저장하지 못했습니다.");
+      error.editVersion = started.edit_version;
+      error.revisionVersion = started.revision_version;
+      throw error;
+    }
     ready.push({ id: prepared.id, caption: item.caption || "" });
     index += 1;
   }
@@ -164,7 +179,25 @@ export async function syncPostPhotos(postId, items, { version, revisionVersion =
     p_revision_version: started.revision_version,
   })).data);
   if (!saved?.ok) {
-    throw new Error(saved?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "사진 순서를 저장하지 못했습니다.");
+    const error = new Error(saved?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "사진 순서를 저장하지 못했습니다.");
+    error.editVersion = started.edit_version;
+    error.revisionVersion = started.revision_version;
+    throw error;
   }
-  if (Array.isArray(saved.paths) && saved.paths.length) await removePaths(saved.paths);
+  const paths = Array.isArray(saved.paths) ? saved.paths.filter(Boolean) : [];
+  let cleanupError = "";
+  if (paths.length) {
+    try {
+      await removePaths(paths);
+    } catch (err) {
+      cleanupError = err?.message || "사진 파일을 삭제하지 못했습니다.";
+    }
+  }
+  return {
+    edit_version: saved.edit_version,
+    revision_version: saved.revision_version ?? null,
+    paths,
+    cleanupPending: Boolean(cleanupError),
+    cleanupError,
+  };
 }

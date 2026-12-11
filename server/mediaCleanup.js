@@ -40,6 +40,12 @@ export function removedPaths(data) {
   return data.map((item) => item?.name || item?.path).filter((name) => typeof name === "string" && name);
 }
 
+export function storageDetail(error) {
+  const message = String(error?.message || error?.error || "").replace(/\s+/g, " ").trim().slice(0, 180);
+  if (!message || /service_role|bearer|\beyJ/i.test(message)) return "Storage 인증에 실패했습니다.";
+  return message;
+}
+
 export function storageObjectMissing(error) {
   const text = `${error?.message || ""} ${error?.statusCode || error?.status || ""}`.toLowerCase();
   return text.includes("not found") || text.includes("does not exist") || text.includes("404");
@@ -101,22 +107,27 @@ export async function handleMediaCleanup(req, res) {
     const removed = await admin.storage.from("post-media").remove(paths);
     if (removed.error && !storageObjectMissing(removed.error)) {
       await Promise.all(paths.map((path) => userClient.rpc("note_media_cleanup_error", { p_path: path, p_error: removed.error.message })));
-      json(res, 502, { ok: false, error: "사진 파일을 삭제하지 못했습니다. 다시 시도해 주세요." });
+      json(res, 502, { ok: false, error: `사진 파일을 삭제하지 못했습니다. ${storageDetail(removed.error)}`.trim() });
       return;
     }
     const deleted = new Set(removed.error ? [] : removedPaths(removed.data));
     const unchecked = paths.filter((path) => !deleted.has(path));
     const stillPresent = [];
     const unknown = [];
+    const probeErrors = [];
     for (const path of unchecked) {
       const probe = await admin.storage.from("post-media").download(path);
       if (!probe.error && probe.data) stillPresent.push(path);
-      else if (probe.error && !storageObjectMissing(probe.error)) unknown.push(path);
+      else if (probe.error && !storageObjectMissing(probe.error)) {
+        unknown.push(path);
+        probeErrors.push(storageDetail(probe.error));
+      }
     }
     const confirmed = confirmedCleanupPaths(paths, removed.error ? [] : removed.data, [...stillPresent, ...unknown]);
+    const detail = probeErrors[0] || (removed.error ? storageDetail(removed.error) : stillPresent.length ? "파일이 아직 남아 있습니다." : "");
     if (!confirmed.length) {
-      await Promise.all(paths.map((path) => userClient.rpc("note_media_cleanup_error", { p_path: path, p_error: "파일이 아직 남아 있습니다." })));
-      json(res, 502, { ok: false, error: "사진 파일 삭제를 확인하지 못했습니다. 다시 시도해 주세요." });
+      await Promise.all(paths.map((path) => userClient.rpc("note_media_cleanup_error", { p_path: path, p_error: detail || "파일이 아직 남아 있습니다." })));
+      json(res, 502, { ok: false, error: `사진 파일을 삭제하지 못했습니다. ${detail}`.trim() });
       return;
     }
     const done = await admin.rpc("complete_media_cleanup", { p_paths: confirmed });
@@ -128,7 +139,7 @@ export async function handleMediaCleanup(req, res) {
     json(res, pending ? 502 : 200, {
       ok: pending === 0,
       removed: confirmed.length,
-      error: pending ? "일부 사진 파일을 삭제하지 못했습니다. 다시 시도해 주세요." : undefined,
+      error: pending ? `일부 사진 파일을 삭제하지 못했습니다. ${detail}`.trim() : undefined,
     });
   } catch {
     json(res, 500, { ok: false, error: "사진 정리를 처리하지 못했습니다." });

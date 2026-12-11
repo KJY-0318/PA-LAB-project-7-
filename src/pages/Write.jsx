@@ -4,7 +4,8 @@ import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY_OPTIO
 import { buildSummary, subtypesFor } from "../domain/post";
 import { displayAuthor } from "../lib/format";
 import { PhotoField } from "../components/PhotoField";
-import { listPostMedia, syncPostPhotos } from "../lib/postMedia";
+import { resubmitSteps } from "../lib/mediaRules";
+import { listPostMedia, removePaths, syncPostPhotos } from "../lib/postMedia";
 import { getMyPost, saveMyPost } from "../lib/postRepo";
 import { useApp } from "../store";
 
@@ -20,6 +21,9 @@ export function WritePage() {
   const [reviewStatus, setReviewStatus] = useState("");
   const [photos, setPhotos] = useState([]);
   const [photosTouched, setPhotosTouched] = useState(false);
+  const [bodySaved, setBodySaved] = useState(false);
+  const [formDirty, setFormDirty] = useState(false);
+  const [pendingCleanup, setPendingCleanup] = useState([]);
   const [uploadNote, setUploadNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -91,10 +95,12 @@ export function WritePage() {
 
   function set(k, v) {
     setForm((f) => ({ ...f, [k]: v }));
+    setFormDirty(true);
   }
 
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
     setError("");
     if (!form.title.trim() || !form.content.trim()) {
       setError("제목과 본문을 입력해 주세요.");
@@ -116,20 +122,53 @@ export function WritePage() {
         : resubmit
           ? "수정한 내용을 다시 검토에 제출합니다."
           : "수정 내용을 저장합니다.";
-      if (!window.confirm(message)) {
+      const steps = resubmitSteps({ bodySaved, formDirty, photosTouched, pendingCleanup });
+      const retryMessage = "본문은 이미 저장되었습니다. 실패한 사진 파일 정리만 다시 시도합니다.";
+      if (!window.confirm(steps.saveBody || steps.syncPhotos ? message : retryMessage)) {
         setBusy(false);
         return;
       }
-      await saveMyPost(editId, { ...form, shortTip: "", relatedCourses: form.relatedCourses || [] }, version, revisionVersion);
-      const fresh = await getMyPost(editId);
-      if (photosTouched) {
-        await syncPostPhotos(editId, photos, {
-          version: fresh.post.edit_version,
-          revisionVersion: fresh.revision?.version ?? null,
+      let nextVersion = version;
+      let nextRevision = revisionVersion;
+      if (steps.saveBody) {
+        await saveMyPost(editId, { ...form, shortTip: "", relatedCourses: form.relatedCourses || [] }, nextVersion, nextRevision);
+        const fresh = await getMyPost(editId);
+        nextVersion = Number(fresh.post.edit_version);
+        nextRevision = fresh.revision?.version ?? null;
+        setVersion(nextVersion);
+        setRevisionVersion(nextRevision);
+        setReviewStatus(fresh.post.review_status);
+        setBodySaved(true);
+        setFormDirty(false);
+      }
+      if (steps.syncPhotos) {
+        const synced = await syncPostPhotos(editId, photos, {
+          version: nextVersion,
+          revisionVersion: nextRevision,
           onProgress: (item) => setUploadNote(`${item.name} ${item.status}`),
         });
+        if (Number.isInteger(Number(synced?.edit_version))) setVersion(Number(synced.edit_version));
+        setRevisionVersion(synced?.revision_version ?? nextRevision);
+        setPhotosTouched(false);
+        if (synced?.cleanupPending) {
+          setPendingCleanup(synced.paths || []);
+          setError(`본문과 사진 목록은 저장되었습니다. 빼낸 사진 파일은 아직 남아 있습니다. ${synced.cleanupError || ""}`.trim());
+          return;
+        }
+        setPendingCleanup([]);
+      } else if (steps.retryCleanup) {
+        try {
+          await removePaths(pendingCleanup);
+          setPendingCleanup([]);
+        } catch (cleanupErr) {
+          setError(`본문과 사진 목록은 저장되어 있습니다. 사진 파일 정리만 다시 시도해 주세요. ${cleanupErr?.message || ""}`.trim());
+          return;
+        }
       }
-      navigate(`/mypage/posts/${editId}`, { state: { notice: "저장했습니다." } });
+      const savedStatus = steps.saveBody ? "검토대기" : reviewStatus;
+      navigate(`/mypage/posts/${editId}`, {
+        state: { notice: savedStatus === "검토대기" ? "저장했습니다. 검토 상태는 검토대기입니다." : "저장했습니다." },
+      });
       return;
     }
     const result = await submitExperience({
@@ -138,15 +177,19 @@ export function WritePage() {
         relatedCourses: [],
         aiSummary: buildSummary(form),
       });
+      let cleanupNote = "";
       if (photosTouched && result?.id) {
-        await syncPostPhotos(result.id, photos, {
+        const synced = await syncPostPhotos(result.id, photos, {
           version: 1,
           revisionVersion: null,
           onProgress: (item) => setUploadNote(`${item.name} ${item.status}`),
         });
+        if (synced?.cleanupPending) cleanupNote = ` 빼낸 사진 파일은 아직 남아 있습니다. ${synced.cleanupError || ""}`.trim();
       }
-      navigate("/mypage", { state: { notice: "등록했습니다. 검토 상태는 마이페이지에서 확인할 수 있습니다." } });
+      navigate("/mypage", { state: { notice: `등록했습니다. 검토 상태는 마이페이지에서 확인할 수 있습니다. ${cleanupNote}`.trim() } });
     } catch (err) {
+      if (Number.isInteger(Number(err?.editVersion))) setVersion(Number(err.editVersion));
+      if (err?.revisionVersion != null) setRevisionVersion(err.revisionVersion);
       setError(err?.message || "등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
@@ -325,7 +368,7 @@ export function WritePage() {
         </fieldset>
         {error && <p className="text-sm text-red-800">{error}</p>}
         <button type="submit" disabled={busy} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white disabled:opacity-50">
-          제출하기
+          {busy ? "저장 중" : "제출하기"}
         </button>
       </form>
     </section>

@@ -29,6 +29,13 @@ export function photoAcceptError({ mime, size, count }) {
   return "";
 }
 
+export function resubmitSteps({ bodySaved, formDirty, photosTouched, pendingCleanup }) {
+  const saveBody = !bodySaved || Boolean(formDirty);
+  const syncPhotos = Boolean(photosTouched);
+  const retryCleanup = !syncPhotos && Array.isArray(pendingCleanup) && pendingCleanup.length > 0;
+  return { saveBody, syncPhotos, retryCleanup };
+}
+
 export function canDeletePost({ userId, isAdmin, ownerId }) {
   if (!userId) return false;
   if (isAdmin) return true;
