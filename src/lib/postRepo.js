@@ -116,6 +116,7 @@ export async function submitExperience(form) {
       job_detail: form.jobDetail ?? "",
       tags: form.tags ?? [],
       ai_summary: form.aiSummary ?? [],
+      ai_consent: form.aiConsent ?? "미동의",
       author_name: form.authorName,
       visibility: form.visibility,
       consent: form.consent,

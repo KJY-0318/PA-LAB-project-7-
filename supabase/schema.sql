@@ -116,12 +116,17 @@ create table public.posts (
   job_detail text not null default '',
   tags text[] not null default '{}',
   ai_summary text[] not null default '{}',
+  ai_tags text[] not null default '{}',
+  ai_generated_at timestamptz,
+  ai_status text not null default 'none' check (ai_status in ('none', 'pending', 'ready', 'failed', 'skipped')),
+  ai_content_hash text not null default '',
   summary_source text not null default 'rule-based',
   author_name text not null default '익명',
   visibility text not null default '진로 분야 중심 공개' check (
     visibility in ('실명 공개', '진로 분야 중심 공개', '완전 익명')
   ),
   consent text not null default '미동의' check (consent in ('동의', '미동의')),
+  ai_consent text not null default '미동의' check (ai_consent in ('동의', '미동의')),
   review_status text not null default '검토대기' check (
     review_status in ('검토대기', '수정 요청', '승인', '반려', '비공개')
   ),
@@ -160,6 +165,10 @@ create index posts_review_idx
   on public.posts (review_status, created_at desc);
 create index posts_tags_gin_idx
   on public.posts using gin (tags);
+create index posts_ai_tags_gin_idx
+  on public.posts using gin (ai_tags);
+create index posts_ai_status_idx
+  on public.posts (ai_status);
 create index posts_related_courses_gin_idx
   on public.posts using gin (related_courses);
 
@@ -181,8 +190,17 @@ begin
       new.is_virtual := false;
       new.data_source := 'user';
       new.view_count := 0;
+      new.ai_summary := '{}';
+      new.ai_tags := '{}';
+      new.ai_status := 'none';
+      new.ai_content_hash := '';
+      new.ai_generated_at := null;
+      new.summary_source := 'rule-based';
       if new.consent is null then
         new.consent := '미동의';
+      end if;
+      if new.ai_consent is null or new.ai_consent not in ('동의', '미동의') then
+        new.ai_consent := '미동의';
       end if;
     end if;
   elsif tg_op = 'UPDATE' then
@@ -195,6 +213,13 @@ begin
       new.is_virtual := old.is_virtual;
       new.data_source := old.data_source;
       new.review_status := old.review_status;
+      new.ai_summary := old.ai_summary;
+      new.ai_tags := old.ai_tags;
+      new.ai_status := old.ai_status;
+      new.ai_content_hash := old.ai_content_hash;
+      new.ai_generated_at := old.ai_generated_at;
+      new.summary_source := old.summary_source;
+      new.ai_consent := old.ai_consent;
     end if;
     if (
       to_jsonb(new) - array['view_count', 'like_count', 'updated_at']
@@ -296,7 +321,9 @@ select
   p.job_detail, p.tags, p.ai_summary,
   public.public_author_label(p.visibility, p.author_name, p.career_field) as author_name,
   p.visibility, p.consent, p.review_status, p.view_count, p.created_at, p.updated_at,
-  p.like_count
+  p.like_count,
+  p.ai_tags,
+  p.ai_status
 from public.posts p
 where p.consent = '동의' and p.review_status = '승인';
 
@@ -325,6 +352,7 @@ declare
   v_token text := encode(gen_random_bytes(32), 'hex');
   v_hash text := encode(digest(convert_to(v_token, 'UTF8'), 'sha256'), 'hex');
   v_consent text := coalesce(p_payload->>'consent', '미동의');
+  v_ai_consent text := coalesce(p_payload->>'ai_consent', p_payload->>'aiConsent', '미동의');
   v_type text := coalesce(p_payload->>'experience_type', p_payload->>'experienceType', '합격수기');
   v_subtype text := coalesce(p_payload->>'experience_subtype', p_payload->>'experienceSubtype', '기타');
 begin
@@ -334,6 +362,9 @@ begin
   if v_consent not in ('동의', '미동의') then
     v_consent := '미동의';
   end if;
+  if v_ai_consent not in ('동의', '미동의') then
+    v_ai_consent := '미동의';
+  end if;
 
   v_code := 'GC-' || upper(replace(v_id::text, '-', ''));
 
@@ -341,8 +372,8 @@ begin
     id, is_virtual, data_source, title, experience_type, career_field, experience_subtype,
     campus_experience_kind, related_courses, preparation_period, short_tip, content,
     preparation_process, difficulties, advice_to_juniors, job_detail, tags, ai_summary,
-    summary_source, author_name, visibility, consent, review_status, submitted_by,
-    owner_email, submitter_code
+    ai_tags, summary_source, author_name, visibility, consent, ai_consent, review_status,
+    submitted_by, owner_email, submitter_code, ai_status, ai_content_hash, ai_generated_at
   ) values (
     v_id, false, 'user',
     left(p_payload->>'title', 200),
@@ -363,15 +394,20 @@ begin
     coalesce(p_payload->>'advice_to_juniors', p_payload->>'adviceToJuniors', ''),
     coalesce(p_payload->>'job_detail', p_payload->>'jobDetail', ''),
     public.json_text_array(p_payload, 'tags', 'tags'),
-    public.json_text_array(p_payload, 'ai_summary', 'aiSummary'),
-    coalesce(p_payload->>'summary_source', p_payload->>'summarySource', 'rule-based'),
+    '{}',
+    '{}',
+    'rule-based',
     coalesce(nullif(p_payload->>'author_name', ''), nullif(p_payload->>'authorName', ''), '익명'),
     coalesce(p_payload->>'visibility', '진로 분야 중심 공개'),
     v_consent,
+    v_ai_consent,
     '검토대기',
     auth.uid(),
     coalesce(p_payload->>'owner_email', p_payload->>'ownerEmail', ''),
-    v_code
+    v_code,
+    'none',
+    '',
+    null
   );
 
   insert into public.submission_lookups (post_id, submitter_code, token_hash)

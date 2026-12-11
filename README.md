@@ -22,6 +22,6 @@ npm run build
 - Output Directory: `dist`
 - Install Command: `npm install`
 - Production Branch: `main`
-- Environment Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+- Environment Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `OPENAI_API_KEY`, `OPENAI_MODEL`
 
 관리자 계정은 Supabase Authentication에서 만들고, SQL Editor에서 `profiles.role = 'admin'`만 지정합니다. 웹에서 관리자 회원가입·초대 코드는 사용하지 않습니다.

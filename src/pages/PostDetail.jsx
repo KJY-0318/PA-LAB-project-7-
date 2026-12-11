@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { EngagementBar } from "../components/EngagementBar";
-import { isPublicPost } from "../domain/post";
+import { TagList } from "../components/TagList";
+import { isPublicPost, relatedPosts } from "../domain/post";
 import { displayAuthor, formatDate } from "../lib/format";
 import { useApp } from "../store";
 
@@ -10,6 +11,7 @@ export function PostDetailPage() {
   const location = useLocation();
   const app = useApp();
   const post = app.store.posts.find((p) => p.id === id);
+  const related = useMemo(() => relatedPosts(post, app.store.posts, 3), [post, app.store.posts]);
   const back = "/" + (location.state?.fromSearch ?? "");
   const [reportType, setReportType] = useState("오류 신고");
   const [reportBody, setReportBody] = useState("");
@@ -59,16 +61,22 @@ export function PostDetailPage() {
         />
       </div>
       <p className="mt-6 rounded-lg bg-slate-50 p-5 text-base leading-[1.65] text-navy-900">{post.shortTip}</p>
-      {post.aiSummary.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold text-navy-900">요약</h2>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-[1.65] text-slate-700">
+      {post.aiStatus === "ready" && post.aiSummary.length === 3 ? (
+        <section className="mt-6 rounded-xl border border-blue-100 bg-blue-50/60 p-5">
+          <h2 className="text-base font-semibold text-navy-900">AI 핵심 3줄 요약</h2>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-base leading-[1.65] text-slate-800">
             {post.aiSummary.map((s) => (
               <li key={s}>{s}</li>
             ))}
-          </ul>
+          </ol>
+          <p className="mt-4 text-[13px] text-slate-500">AI가 원문을 기반으로 생성한 요약입니다.</p>
         </section>
-      )}
+      ) : null}
+      {post.tags?.length ? (
+        <div className="mt-5">
+          <TagList tags={post.tags} />
+        </div>
+      ) : null}
       <div className="mt-8 whitespace-pre-wrap text-base leading-[1.7] text-slate-800">{post.content}</div>
       {post.preparationProcess && (
         <section className="mt-8">
@@ -118,6 +126,23 @@ export function PostDetailPage() {
         </button>
         {reportMsg && <p className="text-sm text-emerald-900">{reportMsg}</p>}
       </form>
+      {related.length > 0 ? (
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold text-navy-900">이런 경험도 참고해 보세요</h2>
+          <ul className="mt-3 space-y-2">
+            {related.map((p) => (
+              <li key={p.id}>
+                <Link to={`/posts/${p.id}`} className="block rounded-xl border border-slate-200 bg-white p-4 hover:border-accent-500">
+                  <p className="font-semibold text-navy-900">{p.title}</p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {p.experienceType} · {p.careerField}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </article>
   );
 }

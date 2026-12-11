@@ -117,6 +117,18 @@ export function StoreProvider({ children }) {
         await updateReview(post, patch);
         await refresh(true);
       },
+      async generateAi(postId, opts) {
+        const { generatePostAi } = await import("./lib/aiApi");
+        return generatePostAi(postId, opts);
+      },
+      async saveAi(postId, payload) {
+        const { savePostAi } = await import("./lib/aiApi");
+        return savePostAi(postId, payload);
+      },
+      async batchAi(postIds, opts) {
+        const { batchGenerateAi } = await import("./lib/aiApi");
+        return batchGenerateAi(postIds, opts);
+      },
       async submitExperience(form) {
         const result = await submitExperience(form);
         await refresh(session?.role === "admin");

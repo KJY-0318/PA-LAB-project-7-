@@ -69,6 +69,11 @@ export function normalizePost(raw) {
     reviewStatus: REVIEW_STATUSES.includes(raw.reviewStatus) ? raw.reviewStatus : "검토대기",
     reviewReason: raw.reviewReason || "",
     aiSummary: Array.isArray(raw.aiSummary) ? raw.aiSummary.filter((x) => typeof x === "string") : [],
+    aiTags: Array.isArray(raw.aiTags) ? raw.aiTags.filter((x) => typeof x === "string") : [],
+    aiStatus: raw.aiStatus || "none",
+    aiGeneratedAt: raw.aiGeneratedAt || "",
+    aiContentHash: raw.aiContentHash || "",
+    aiConsent: raw.aiConsent === "동의" ? "동의" : "미동의",
     summarySource: raw.summarySource || "seed-example",
     tags: Array.isArray(raw.tags) ? raw.tags.filter((x) => typeof x === "string") : [],
     createdAt: raw.createdAt || "2026-01-01",
@@ -100,4 +105,21 @@ export function buildSummary(form) {
   if (form.adviceToJuniors) lines.push("후배에게 전하는 조언을 포함함.");
   while (lines.length < 3) lines.push("제출 내용을 바탕으로 한 규칙 기반 요약입니다.");
   return lines.slice(0, 3);
+}
+
+export function relatedPosts(current, posts, limit = 3) {
+  if (!current) return [];
+  const mine = new Set((current.tags || []).map((t) => t.toLowerCase()));
+  return posts
+    .filter((p) => p.id !== current.id && isPublicPost(p))
+    .map((p) => {
+      const shared = (p.tags || []).filter((t) => mine.has(String(t).toLowerCase())).length;
+      const career = p.careerField === current.careerField ? 2 : 0;
+      const type = p.experienceType === current.experienceType ? 1 : 0;
+      return { post: p, score: shared * 2 + career + type, shared };
+    })
+    .filter((x) => x.shared > 0)
+    .sort((a, b) => b.score - a.score || (a.post.createdAt < b.post.createdAt ? 1 : -1))
+    .slice(0, limit)
+    .map((x) => x.post);
 }

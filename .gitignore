@@ -3,6 +3,8 @@ dist
 .DS_Store
 .tools
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 _*.js

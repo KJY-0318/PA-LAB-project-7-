@@ -186,6 +186,15 @@ export function HomePage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {filters.tag && !TAG_PRESETS.includes(filters.tag) ? (
+            <button
+              type="button"
+              onClick={() => patch({ tag: "" })}
+              className="rounded-full bg-accent-500 px-3 py-1.5 text-[13px] text-white"
+            >
+              #{filters.tag}
+            </button>
+          ) : null}
           {TAG_PRESETS.map((t) => (
             <button
               key={t}

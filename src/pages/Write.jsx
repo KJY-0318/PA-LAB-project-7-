@@ -23,6 +23,7 @@ export function WritePage() {
     tags: [],
     visibility: "진로 분야 중심 공개",
     consent: "동의",
+    aiConsent: "미동의",
     authorName: "익명",
   });
   const [error, setError] = useState("");
@@ -176,6 +177,17 @@ export function WritePage() {
           {["동의", "미동의"].map((c) => (
             <label key={c} className="mr-4">
               <input type="radio" checked={form.consent === c} onChange={() => set("consent", c)} /> {c}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="text-sm">
+          <legend className="text-sm text-slate-600">외부 AI 처리 동의</legend>
+          <p className="mt-1 text-[13px] leading-[1.6] text-slate-500">
+            승인 후 요약·태그 생성을 위해 제목과 본문이 OpenAI API로 전송될 수 있습니다. 전화번호·이메일·학번 등 개인정보는 적지 마세요.
+          </p>
+          {["동의", "미동의"].map((c) => (
+            <label key={c} className="mr-4">
+              <input type="radio" checked={form.aiConsent === c} onChange={() => set("aiConsent", c)} /> {c}
             </label>
           ))}
         </fieldset>
