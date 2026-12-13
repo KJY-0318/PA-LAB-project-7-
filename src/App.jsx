@@ -1,5 +1,5 @@
-import { HashRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { useEffect } from "react";
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { AdminGuard, Layout } from "./components/Layout";
 import { AdminPage } from "./pages/Admin";
 import { AdminPostPage } from "./pages/AdminPost";
@@ -56,10 +56,52 @@ function PostLoginRedirect() {
   return null;
 }
 
+const PUBLIC_POST = /^\/posts\/([^/]+)$/;
+
+function scrollWindow(y) {
+  window.scrollTo(0, y);
+  document.documentElement.scrollTop = y;
+  document.body.scrollTop = y;
+}
+
+function ScrollManager() {
+  const location = useLocation();
+  const positions = useRef(new Map());
+  const prevPath = useRef("");
+
+  useEffect(() => {
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+  }, []);
+
+  useLayoutEffect(() => {
+    const path = location.pathname;
+    const prev = prevPath.current;
+    const postId = PUBLIC_POST.exec(path)?.[1];
+    const prevPostId = PUBLIC_POST.exec(prev)?.[1];
+
+    if (postId) {
+      if (postId !== prevPostId) scrollWindow(0);
+    } else if (prevPostId) {
+      const saved = positions.current.get(path + location.search);
+      if (typeof saved === "number") scrollWindow(saved);
+    }
+
+    return () => {
+      if (!PUBLIC_POST.test(location.pathname)) {
+        positions.current.set(location.pathname + location.search, window.scrollY || document.documentElement.scrollTop || 0);
+      }
+      prevPath.current = location.pathname;
+    };
+  }, [location.pathname, location.search]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <StoreProvider>
       <HashRouter>
+        <ScrollManager />
         <InviteResume />
         <PostLoginRedirect />
         <Routes>

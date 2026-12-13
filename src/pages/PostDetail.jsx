@@ -149,7 +149,7 @@ export function PostDetailPage() {
           <ul className="space-y-2">
             {related.map((p) => (
               <li key={p.id}>
-                <Link to={`/posts/${p.id}`} className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-accent-500">
+                <Link to={`/posts/${p.id}`} state={location.state} className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-accent-500">
                   <p className="font-semibold text-navy-900">{p.title}</p>
                   <p className="mt-1 text-sm text-slate-600">
                     {p.experienceType} · {p.careerField}
