@@ -232,7 +232,6 @@ export function HomePage() {
               </button>
             </div>
           </form>
-          <FeedbackLink className="mt-3" />
         </div>
       </section>
       <section id="experience-results" className="mx-auto max-w-6xl scroll-mt-4 space-y-5 px-4 py-8">
