@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { CommentSection } from "../components/CommentSection";
 import { ContentSection, PreWrap } from "../components/ContentSection";
@@ -10,6 +10,7 @@ import { EngagementBar } from "../components/EngagementBar";
 import { TagList } from "../components/TagList";
 import { REPORT_TYPES } from "../data/constants";
 import { isPublicPost, relatedPosts } from "../domain/post";
+import { beginPageViewAttempt } from "../domain/pageView";
 import { galleryWithoutPlacedPhotos, sectionVisible, storedSection } from "../domain/sectionBody";
 import { displayAuthor, formatDate } from "../lib/format";
 import { useApp } from "../store";
@@ -28,6 +29,7 @@ export function PostDetailPage() {
   const [photos, setPhotos] = useState([]);
   const [photoState, setPhotoState] = useState("loading");
   const [photoError, setPhotoError] = useState("");
+  const lastViewAttempt = useRef(null);
 
   useEffect(() => {
     if (!post || !isPublicPost(post)) return undefined;
@@ -49,8 +51,13 @@ export function PostDetailPage() {
   }, [post?.id]);
 
   useEffect(() => {
-    if (post && isPublicPost(post)) app.recordView(post, { adminReview: false });
-  }, [post?.id]);
+    if (lastViewAttempt.current?.postId !== id) lastViewAttempt.current = { postId: id, requestId: "" };
+    if (lastViewAttempt.current.requestId || !post) return;
+    const attempt = beginPageViewAttempt(post, null);
+    if (!attempt) return;
+    lastViewAttempt.current = attempt;
+    app.recordView(post, { requestId: attempt.requestId });
+  }, [id, post?.id, post?.consent, post?.reviewStatus]);
 
   if (!post || !isPublicPost(post)) {
     return (

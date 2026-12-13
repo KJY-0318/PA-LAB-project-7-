@@ -130,10 +130,10 @@ export function StoreProvider({ children }) {
       patchCommentCount(postId, commentCount) {
         patchPostStats(postId, { commentCount });
       },
-      async recordView(post, { adminReview = false } = {}) {
-        if (adminReview || !isPublicPost(post) || !isUuid(post.id)) return { counted: false };
+      async recordView(post, { adminReview = false, requestId } = {}) {
+        if (adminReview || !isPublicPost(post) || !isUuid(post.id) || !isUuid(requestId)) return { counted: false };
         try {
-          const result = await recordPublicViewRemote(post.id, viewerId);
+          const result = await recordPublicViewRemote(post.id, viewerId, requestId);
           patchPostStats(post.id, { viewCount: result.view_count });
           return result;
         } catch {

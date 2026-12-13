@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { CAREER_FIELDS, EXPERIENCE_TYPES, REVIEW_STATUSES } from "../data/constants";
 import { isPublicPost } from "../domain/post";
+import { topPublicPostsByViews, totalPublicViews } from "../domain/publicViewStats";
 import { formatDate } from "../lib/format";
 import { useApp } from "../store";
 
@@ -40,20 +41,20 @@ export function DashboardPage() {
       },
     ])
   );
-  const totalViews = publicPosts.reduce((n, p) => n + viewsOf(p), 0);
+  const totalViews = totalPublicViews(posts);
   const totalLikes = publicPosts.reduce((n, p) => n + likesOf(p.id), 0);
   const totalBookmarks = publicPosts.reduce((n, p) => n + bookmarksOf(p.id), 0);
   const openReports = store.reports.filter((r) => r.status === "미처리");
   const userEdits = openReports.filter((r) => r.type === "수정 요청").length;
   const doneInbox = store.reports.filter((r) => r.status === "처리완료").length;
   const aiFailed = posts.filter((p) => p.aiStatus === "failed").length;
-  const topViews = [...publicPosts].sort((a, b) => viewsOf(b) - viewsOf(a) || (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 5);
+  const topViews = topPublicPostsByViews(posts, 5);
   const topLikes = [...publicPosts].sort((a, b) => likesOf(b.id) - likesOf(a.id) || (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 5);
   const maxCareer = Math.max(1, ...CAREER_FIELDS.map((c) => careerViews[c]));
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-8">
-      <p className="text-sm leading-[1.6] text-slate-600">조회수와 좋아요는 데이터베이스에 누적된 공개 게시물 기준입니다. 북마크는 개인 브라우저에만 저장되며 공개하지 않습니다.</p>
+      <p className="text-sm leading-[1.6] text-slate-600">조회수는 공개 게시물 상세 페이지의 유효 열람 누적 건수이며, 재방문과 새로고침도 각각 집계합니다. 고유 이용자 수를 뜻하지 않습니다. 좋아요는 공개 게시물 기준이며 북마크는 개인 브라우저에만 저장됩니다.</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-bold text-navy-950">운영현황 대시보드</h1>
         <Link to="/admin" className="text-sm text-accent-600">
