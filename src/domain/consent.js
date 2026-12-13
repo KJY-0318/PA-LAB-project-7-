@@ -1,0 +1,7 @@
+export const PRIVACY_CONSENT_VERSION = "privacy-v1-draft";
+export const PUBLIC_CONSENT_VERSION = "public-v1-draft";
+export const AI_CONSENT_VERSION = "ai-v1-draft";
+
+export function validConsentForm({ privacyConsent, consent, aiConsent }) {
+  return privacyConsent === true && ["동의", "미동의"].includes(consent) && ["동의", "미동의"].includes(aiConsent);
+}

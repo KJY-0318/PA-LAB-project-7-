@@ -5,6 +5,7 @@ import { CAREER_FIELDS, EXPERIENCE_TYPES, SORTS, TAG_PRESETS } from "../data/con
 import { isPublicPost, subtypesFor } from "../domain/post";
 import { SEARCH_SCOPES, applyFilters, normalizeQuery, resolveSort, searchScope, sortPosts } from "../domain/search";
 import { useApp } from "../store";
+import { FeedbackLink } from "../components/FeedbackLink";
 
 const SORT_IDS = SORTS.map((item) => item.id);
 
@@ -231,6 +232,7 @@ export function HomePage() {
               </button>
             </div>
           </form>
+          <FeedbackLink className="mt-3" />
         </div>
       </section>
       <section id="experience-results" className="mx-auto max-w-6xl scroll-mt-4 space-y-5 px-4 py-8">
@@ -239,6 +241,7 @@ export function HomePage() {
             <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
             <p className="mt-1 text-sm text-slate-600">작성자 동의 및 관리자 검토를 마친 게시물입니다.</p>
           </div>
+          <FeedbackLink />
           <label className="text-sm text-slate-600">
             정렬
             <select className="ml-2 h-10 rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.sort} onChange={(e) => chooseSort(e.target.value)}>

@@ -7,6 +7,7 @@ import { commentCounts } from "./commentRepo";
 import { mediaCounts } from "./postMedia";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
 import { readJson, writeJson } from "./storage";
+import { AI_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION } from "../domain/consent";
 
 const listeners = new Set();
 
@@ -135,7 +136,7 @@ export async function loadStore({ admin = false } = {}) {
 export async function submitExperience(form) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());
-  const { data, error } = await supabase.rpc("submit_experience", {
+  const { data, error } = await supabase.rpc("submit_experience_with_consent", {
     p_payload: {
       title: form.title,
       content: form.content,
@@ -160,6 +161,10 @@ export async function submitExperience(form) {
       author_name: form.authorName,
       visibility: form.visibility,
       consent: form.consent,
+      privacy_consent: form.privacyConsent === true,
+      privacy_consent_version: PRIVACY_CONSENT_VERSION,
+      public_consent_version: PUBLIC_CONSENT_VERSION,
+      ai_consent_version: AI_CONSENT_VERSION,
     },
   });
   if (error) throw new Error(error.message);
@@ -209,7 +214,7 @@ export async function getMyPost(id) {
 export async function saveMyPost(id, form, version, revisionVersion = null) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());
-  const { data, error } = await supabase.rpc("save_my_post", {
+  const { data, error } = await supabase.rpc("save_my_post_with_consent", {
     p_id: id,
     p_version: version,
     p_revision_version: revisionVersion ?? null,
@@ -235,6 +240,10 @@ export async function saveMyPost(id, form, version, revisionVersion = null) {
       consent: form.consent,
       ai_consent: form.aiConsent,
       author_name: form.authorName,
+      privacy_consent: form.privacyConsent === true,
+      privacy_consent_version: PRIVACY_CONSENT_VERSION,
+      public_consent_version: PUBLIC_CONSENT_VERSION,
+      ai_consent_version: AI_CONSENT_VERSION,
     },
   });
   if (error) throw new Error(error.message);
@@ -248,7 +257,7 @@ export async function saveMyPost(id, form, version, revisionVersion = null) {
 export async function commitRichPost(id, version, form, media, revisionVersion = null) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());
-  const { data, error } = await supabase.rpc("commit_rich_post", {
+  const { data, error } = await supabase.rpc("commit_rich_post_with_consent", {
     p_id: id,
     p_version: version,
     p_payload: {
@@ -274,6 +283,10 @@ export async function commitRichPost(id, version, form, media, revisionVersion =
       ai_consent: form.aiConsent,
       author_name: form.authorName,
       revision_version: revisionVersion,
+      privacy_consent: form.privacyConsent === true,
+      privacy_consent_version: PRIVACY_CONSENT_VERSION,
+      public_consent_version: PUBLIC_CONSENT_VERSION,
+      ai_consent_version: AI_CONSENT_VERSION,
     },
     p_media: (media || []).map((item) => ({ id: item.id, caption: item.caption || "" })),
   });

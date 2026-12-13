@@ -1,3 +1,4 @@
+import { FeedbackLink } from "../components/FeedbackLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { CommentSection } from "../components/CommentSection";
@@ -100,6 +101,7 @@ export function PostDetailPage() {
           <span className="rounded bg-slate-100 px-2 py-0.5 text-[13px] text-slate-700">{post.careerField}</span>
         </div>
         <h1 className="mt-4 text-[1.75rem] font-bold leading-snug text-navy-950 sm:text-[2rem]">{post.title}</h1>
+        <FeedbackLink className="mt-2" />
         <p className="mt-3 text-[13px] leading-snug text-slate-600 sm:text-sm">
           {displayAuthor(post)} · {formatDate(post.createdAt)}
         </p>
@@ -213,6 +215,7 @@ export function PostDetailPage() {
         </button>
         {reportMsg && <p className="text-sm text-emerald-900">{reportMsg}</p>}
       </form>
+      <FeedbackLink />
     </article>
     <PostOutline items={outline} />
     </>

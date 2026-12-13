@@ -55,8 +55,9 @@ export function WritePage() {
         adviceToJuniors: "",
         tags: [],
         visibility: "진로 분야 중심 공개",
-        consent: "동의",
+        consent: null,
         aiConsent: "미동의",
+        privacyConsent: null,
         authorName: "",
       });
       return undefined;
@@ -91,6 +92,7 @@ export function WritePage() {
           visibility: source.visibility || "진로 분야 중심 공개",
           consent: source.consent === "동의" ? "동의" : "미동의",
           aiConsent: source.ai_consent === "동의" ? "동의" : "미동의",
+          privacyConsent: null,
           authorName: source.author_name && source.author_name !== "익명" ? source.author_name : "",
         });
         stopWatch = watchPostMedia(
@@ -196,8 +198,17 @@ export function WritePage() {
       setError("입력한 이름으로 공개하려면 작성자 이름을 입력해 주세요.");
       return;
     }
-    if (form.consent !== "동의") {
-      setError("메인 공개를 위해서는 공개동의가 필요합니다. 미동의 글은 검토만 가능합니다.");
+    if (!form.privacyConsent) {
+      setError("필수 개인정보 수집·이용 동의를 확인해 주세요.");
+      return;
+    }
+    if (!["동의", "미동의"].includes(form.consent)) {
+      setError("공개 여부를 직접 선택해 주세요.");
+      return;
+    }
+    if (!["동의", "미동의"].includes(form.aiConsent)) {
+      setError("AI 활용 여부를 선택해 주세요.");
+      return;
     }
     if (editId && !photoSaveAllowed(photoStatus)) {
       setError("기존 사진을 확인한 뒤에 저장해 주세요. 불러오기에 실패하면 사진이 지워질 수 있어 저장하지 않았습니다.");
@@ -378,7 +389,7 @@ export function WritePage() {
           ? "게스트로 등록합니다. 로그아웃하거나 브라우저 데이터를 삭제하면 이 게스트 계정과 작성한 글에 다시 접근하지 못할 수 있습니다. 학번·연락처는 받지 않습니다."
           : editId
             ? "본인 글만 수정할 수 있습니다. 취소하면 저장되지 않습니다."
-            : "가천대학교 인증 회원으로 등록합니다. 학번·연락처는 받지 않습니다. 검토 상태는 마이페이지에서 확인합니다."}
+            : "가천대학교 계정으로 글을 등록합니다. 검토 상태는 마이페이지에서 확인할 수 있습니다."}
       </p>
       <h1 className="mt-2 text-2xl font-bold text-navy-950">{editId ? "경험정보 수정" : "경험정보 등록"}</h1>
       <form className="mt-6 space-y-5" onSubmit={submit}>
@@ -523,25 +534,44 @@ export function WritePage() {
             placeholder={form.visibility === "실명 공개" ? "예: 홍길동(행정학과)" : "비공개 시 입력하지 않아도 됩니다"}
           />
         </label>
-        <fieldset className="text-sm">
-          <legend className="text-sm text-slate-600">공개동의</legend>
-          {["동의", "미동의"].map((c) => (
-            <label key={c} className="mr-4">
-              <input type="radio" name="consent" checked={form.consent === c} onChange={() => set("consent", c)} /> {c}
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="text-sm">
-          <legend className="text-sm text-slate-600">외부 AI 처리 동의</legend>
-          <p className="mt-1 text-[13px] leading-[1.6] text-slate-500">
-            승인 후 요약·태그 생성을 위해 제목과 본문이 OpenAI API로 전송될 수 있습니다. 전화번호·이메일·학번 등 개인정보는 적지 마세요.
-          </p>
-          {["동의", "미동의"].map((c) => (
-            <label key={c} className="mr-4">
-              <input type="radio" name="aiConsent" checked={form.aiConsent === c} onChange={() => set("aiConsent", c)} /> {c}
-            </label>
-          ))}
-        </fieldset>
+        <div className="space-y-4 py-1">
+          <fieldset aria-describedby="consent-description-0" className="min-w-0">
+            <legend className="text-sm font-bold text-navy-900">개인정보 수집 및 이용 동의 (필수)</legend>
+            <p id="consent-description-0" className="mt-1 text-sm leading-relaxed text-slate-600">계정 및 작성자 정보를 서비스 운영과 게시물 관리에 이용하는 것에 동의합니다.</p>
+            <div className="flex gap-4">
+              {[true, false].map((accepted) => (
+                <label key={String(accepted)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+                  <input type="radio" name="privacyConsent" checked={form.privacyConsent === accepted} onChange={() => set("privacyConsent", accepted)} />
+                  {accepted ? "동의" : "미동의"}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <hr className="border-slate-200" />
+          <fieldset aria-describedby="consent-description-1" className="min-w-0">
+            <legend className="text-sm font-bold text-navy-900">경험정보 공개 동의 (선택)</legend>
+            <p id="consent-description-1" className="mt-1 text-sm leading-relaxed text-slate-600">작성한 경험정보와 사진을 관리자 승인 후 다른 이용자에게 공개하는 것에 동의합니다.</p>
+            <div className="flex gap-4">
+              {["동의", "미동의"].map((choice) => (
+                <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+                  <input type="radio" name="consent" checked={form.consent === choice} onChange={() => set("consent", choice)} /> {choice}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <hr className="border-slate-200" />
+          <fieldset aria-describedby="consent-description-2" className="min-w-0">
+            <legend className="text-sm font-bold text-navy-900">AI 활용 동의 (선택)</legend>
+            <p id="consent-description-2" className="mt-1 text-sm leading-relaxed text-slate-600">작성한 경험정보를 AI 요약 및 검색용 태그 생성에 활용하는 것에 동의합니다.</p>
+            <div className="flex gap-4">
+              {["동의", "미동의"].map((choice) => (
+                <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+                  <input type="radio" name="aiConsent" checked={form.aiConsent === choice} onChange={() => set("aiConsent", choice)} /> {choice}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
         {error && <p className="text-sm text-red-800">{error}</p>}
         {!isSupabaseConfigured() ? (
           <p className="text-sm leading-[1.6] text-orange-800">지금은 글을 저장할 수 없습니다. 연결을 확인한 뒤 다시 시도해 주세요.</p>
