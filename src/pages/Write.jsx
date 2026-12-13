@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY_OPTIONS } from "../data/constants";
 import { buildSummary, subtypesFor } from "../domain/post";
 import { displayAuthor } from "../lib/format";
-import { PhotoField } from "../components/PhotoField";
+import { RichTextEditor } from "../components/RichTextEditor";
 import { resubmitSteps } from "../lib/mediaRules";
-import { listPostMedia, mediaRevisionId, removePaths, syncPostPhotos } from "../lib/postMedia";
-import { getMyPost, saveMyPost } from "../lib/postRepo";
+import { listPostMedia, mediaRevisionId, removePaths, syncPostPhotos, uploadEditorFiles, watchPostMedia } from "../lib/postMedia";
+import { catalogStatus, keepMediaForSave, photoSaveAllowed } from "../domain/photoCatalog";
+import { catalogHttpReason } from "../domain/photoReason";
+import { mediaPlan, storedDocs } from "../domain/richSave";
+import { plainToRichDoc } from "../domain/tiptapDoc";
+import { commitRichPost, getMyPost, saveMyPost } from "../lib/postRepo";
+import { isSupabaseConfigured } from "../lib/supabaseClient";
 import { useApp } from "../store";
 
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
@@ -20,12 +25,20 @@ export function WritePage() {
   const [revisionVersion, setRevisionVersion] = useState(null);
   const [reviewStatus, setReviewStatus] = useState("");
   const [photos, setPhotos] = useState([]);
+  const [photoStatus, setPhotoStatus] = useState(editId ? "loading" : "empty");
+  const [photoReason, setPhotoReason] = useState("");
   const [photosTouched, setPhotosTouched] = useState(false);
+  const photoReload = useRef(null);
   const [bodySaved, setBodySaved] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
   const [pendingCleanup, setPendingCleanup] = useState([]);
   const [uploadNote, setUploadNote] = useState("");
   const [error, setError] = useState("");
+  const [draftId, setDraftId] = useState(editId || "");
+  const [postVersion, setPostVersion] = useState(1);
+  const [uploadedTmp, setUploadedTmp] = useState({});
+  const partsRef = useRef(null);
+  const editorApi = useRef(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -49,23 +62,15 @@ export function WritePage() {
       return undefined;
     }
     let cancelled = false;
+    let stopWatch = () => {};
     getMyPost(editId)
       .then(async (data) => {
         if (cancelled) return;
         const source = data.post.review_status === "승인" ? data.post : (data.revision?.body || data.post);
         setReviewStatus(data.post.review_status);
         setVersion(data.post.edit_version || 1);
+        setPostVersion(data.post.edit_version || 1);
         setRevisionVersion(data.revision?.version ?? null);
-        const media = await listPostMedia(editId, mediaRevisionId(data.revision));
-        if (!cancelled) {
-          setPhotos(media.map((row) => ({
-            id: row.id,
-            caption: row.caption || "",
-            url: row.url,
-            preview: row.url,
-            published: row.published,
-          })));
-        }
         setForm({
           title: source.title || "",
           experienceType: source.experience_type || "합격수기",
@@ -76,18 +81,56 @@ export function WritePage() {
           preparationProcess: source.preparation_process || "",
           difficulties: source.difficulties || "",
           adviceToJuniors: source.advice_to_juniors || "",
+          jobDetail: source.job_detail || "",
+          relatedCourses: source.related_courses || [],
+          contentDoc: source.content_doc || null,
+          preparationDoc: source.preparation_doc || null,
+          difficultiesDoc: source.difficulties_doc || null,
+          adviceDoc: source.advice_doc || null,
           tags: source.tags || [],
           visibility: source.visibility || "진로 분야 중심 공개",
           consent: source.consent === "동의" ? "동의" : "미동의",
           aiConsent: source.ai_consent === "동의" ? "동의" : "미동의",
           authorName: source.author_name && source.author_name !== "익명" ? source.author_name : "",
         });
+        stopWatch = watchPostMedia(
+          editId,
+          mediaRevisionId(data.revision),
+          (rows) => {
+            if (cancelled) return;
+            const items = (rows || []).map((row) => ({
+              id: row.id,
+              caption: row.caption || "",
+              url: row.url,
+              preview: row.url,
+              published: row.published,
+            }));
+            setPhotos(items);
+            setPhotoStatus(catalogStatus(items));
+            setPhotoReason(items.length ? "" : "empty");
+            setUploadNote("");
+            if (import.meta.env.DEV) {
+              console.info("[photo]", { step: "catalog", count: items.length, withUrl: items.filter((row) => row.url).length, postId: editId });
+            }
+          },
+          (mediaErr) => {
+            if (cancelled) return;
+            setPhotoStatus("error");
+            setPhotoReason(catalogHttpReason(mediaErr?.httpStatus, mediaErr?.code, mediaErr?.message));
+            setUploadNote(mediaErr?.message || "기존 사진을 불러오지 못했습니다.");
+            if (import.meta.env.DEV) {
+              console.info("[photo]", { step: "catalog-error", httpStatus: mediaErr?.httpStatus || 0, code: mediaErr?.code || "" });
+            }
+          },
+        );
+        photoReload.current = stopWatch.reload;
       })
       .catch((err) => {
         if (!cancelled) setError(err?.message || "게시글을 불러오지 못했습니다.");
       });
     return () => {
       cancelled = true;
+      stopWatch();
     };
   }, [editId]);
 
@@ -96,6 +139,49 @@ export function WritePage() {
   function set(k, v) {
     setForm((f) => ({ ...f, [k]: v }));
     setFormDirty(true);
+  }
+
+  async function richForm(base, version, revision, postId) {
+    const docs = partsRef.current?.docs || {
+      contentDoc: plainToRichDoc(base.content),
+      preparationDoc: plainToRichDoc(base.preparationProcess),
+      difficultiesDoc: plainToRichDoc(base.difficulties),
+      adviceDoc: plainToRichDoc(base.adviceToJuniors),
+    };
+    const plan = mediaPlan(docs, uploadedTmp);
+    if (plan.invalid.length) throw new Error("사진 정보를 확인할 수 없습니다. 작성 내용은 이 화면에 남아 있습니다.");
+    let map = uploadedTmp;
+    let nextVersion = version;
+    let nextRevision = revision;
+    if (plan.pending.length) {
+      const uploaded = await uploadEditorFiles(postId, plan.pending, editorApi.current?.files?.current || new Map(), map, {
+        version,
+        revisionVersion: revision,
+        onUploaded: (tmpId, mediaId) => setUploadedTmp((current) => ({ ...current, [tmpId]: mediaId })),
+      });
+      map = uploaded.uploaded;
+      setUploadedTmp(map);
+      nextVersion = uploaded.version;
+      nextRevision = uploaded.revisionVersion;
+    }
+    const stored = storedDocs(docs, map);
+    if (!stored.ok) throw new Error(stored.errors?.[0] || "문서를 확인하지 못했습니다. 작성 내용은 이 화면에 남아 있습니다.");
+    return {
+      form: {
+        ...base,
+        content: stored.docs.content,
+        preparationProcess: stored.docs.preparationProcess,
+        difficulties: stored.docs.difficulties,
+        adviceToJuniors: stored.docs.adviceToJuniors,
+        contentDoc: stored.docs.contentDoc,
+        preparationDoc: stored.docs.preparationDoc,
+        difficultiesDoc: stored.docs.difficultiesDoc,
+        adviceDoc: stored.docs.adviceDoc,
+      },
+      photos: keepMediaForSave(stored.docs, photos),
+      version: nextVersion,
+      revision: nextRevision,
+    };
   }
 
   async function submit(e) {
@@ -112,6 +198,10 @@ export function WritePage() {
     }
     if (form.consent !== "동의") {
       setError("메인 공개를 위해서는 공개동의가 필요합니다. 미동의 글은 검토만 가능합니다.");
+    }
+    if (editId && !photoSaveAllowed(photoStatus)) {
+      setError("기존 사진을 확인한 뒤에 저장해 주세요. 불러오기에 실패하면 사진이 지워질 수 있어 저장하지 않았습니다.");
+      return;
     }
     setBusy(true);
     try {
@@ -131,20 +221,36 @@ export function WritePage() {
       let nextVersion = version;
       let nextRevision = revisionVersion;
       let savedStatus = reviewStatus;
-      if (steps.saveBody) {
-        await saveMyPost(editId, { ...form, shortTip: "", relatedCourses: form.relatedCourses || [] }, nextVersion, nextRevision);
-        const fresh = await getMyPost(editId);
-        nextVersion = Number(fresh.post.edit_version);
-        nextRevision = fresh.revision?.version ?? null;
-        savedStatus = fresh.post.review_status;
-        setVersion(nextVersion);
-        setRevisionVersion(nextRevision);
-        setReviewStatus(savedStatus);
-        setBodySaved(true);
-        setFormDirty(false);
+      let photoPayload = photos;
+      if (steps.saveBody || partsRef.current?.blocksSave) {
+        const ready = await richForm(form, nextVersion, nextRevision, editId);
+        nextVersion = ready.version;
+        nextRevision = ready.revision;
+        photoPayload = ready.photos;
+        if (partsRef.current?.blocksSave) {
+          const committed = await commitRichPost(editId, nextVersion, ready.form, photoPayload, nextRevision);
+          nextVersion = Number(committed.edit_version) || nextVersion;
+          savedStatus = committed.review_status || savedStatus;
+          setVersion(nextVersion);
+          setReviewStatus(savedStatus);
+          setBodySaved(true);
+          setFormDirty(false);
+          setPhotosTouched(false);
+        } else {
+          await saveMyPost(editId, { ...ready.form, shortTip: "", relatedCourses: form.relatedCourses || [] }, nextVersion, nextRevision);
+          const fresh = await getMyPost(editId);
+          nextVersion = Number(fresh.post.edit_version);
+          nextRevision = fresh.revision?.version ?? null;
+          savedStatus = fresh.post.review_status;
+          setVersion(nextVersion);
+          setRevisionVersion(nextRevision);
+          setReviewStatus(savedStatus);
+          setBodySaved(true);
+          setFormDirty(false);
+        }
       }
-      if (steps.syncPhotos) {
-        const synced = await syncPostPhotos(editId, photos, {
+      if (!partsRef.current?.blocksSave && (steps.syncPhotos || photoPayload.length !== photos.length)) {
+        const synced = await syncPostPhotos(editId, photoPayload, {
           version: nextVersion,
           revisionVersion: nextRevision,
           onProgress: (item) => setUploadNote(`${item.name} ${item.status}`),
@@ -156,7 +262,7 @@ export function WritePage() {
           const fresh = await getMyPost(editId);
           const linked = await listPostMedia(editId, mediaRevisionId(fresh.revision));
           if (linked.length < photos.length) {
-            throw new Error("사진이 게시글에 연결되지 않았습니다. 저장을 완료로 처리하지 않았습니다.");
+            throw new Error("사진을 글에 연결하지 못했습니다. 저장을 완료로 처리하지 않았으니 다시 시도해 주세요.");
           }
         }
         if (synced?.cleanupPending) {
@@ -193,23 +299,37 @@ export function WritePage() {
       navigate(`/mypage/posts/${editId}`, { state: { notice } });
       return;
     }
-    const result = await submitExperience({
-        ...form,
+    let photoList = photos;
+    let result = { id: draftId };
+    if (!draftId) {
+      const { contentDoc, preparationDoc, difficultiesDoc, adviceDoc, ...textForm } = form;
+      result = await submitExperience({
+        ...textForm,
         shortTip: "",
         relatedCourses: [],
         aiSummary: buildSummary(form),
       });
+      setDraftId(result.id);
+    }
+    const ready = await richForm(form, postVersion, null, result.id);
+    let syncVersion = postVersion;
+    if (partsRef.current?.blocksSave) {
+      const committed = await commitRichPost(result.id, ready.version, ready.form, ready.photos);
+      syncVersion = Number(committed.edit_version) || ready.version;
+      setPostVersion(syncVersion);
+    }
+    photoList = ready.photos;
       let cleanupNote = "";
-      if (photosTouched && result?.id) {
-        const synced = await syncPostPhotos(result.id, photos, {
-          version: 1,
+      if (!partsRef.current?.blocksSave && (photosTouched || photoList.length !== photos.length) && result?.id) {
+        const synced = await syncPostPhotos(result.id, photoList, {
+          version: syncVersion,
           revisionVersion: null,
           onProgress: (item) => setUploadNote(`${item.name} ${item.status}`),
         });
         if (photos.length) {
           const linked = await listPostMedia(result.id, null);
           if (linked.length < photos.length) {
-            throw new Error("사진이 게시글에 연결되지 않았습니다. 등록을 완료로 처리하지 않았습니다.");
+            throw new Error("사진을 글에 연결하지 못했습니다. 등록을 완료로 처리하지 않았으니 다시 시도해 주세요.");
           }
         }
         if (synced?.cleanupPending) cleanupNote = ` 빼낸 사진 파일은 아직 남아 있습니다. ${synced.cleanupError || ""}`.trim();
@@ -224,7 +344,7 @@ export function WritePage() {
     }
   }
 
-  if (authReady && !canSubmit) {
+  if (authReady && !editId && !canSubmit) {
     return (
       <section className="mx-auto max-w-lg px-4 py-12">
         <h1 className="text-2xl font-bold text-navy-950">경험정보 등록</h1>
@@ -311,24 +431,52 @@ export function WritePage() {
             </select>
           </label>
         </div>
-        <PhotoField items={photos} onChange={(next) => { setPhotosTouched(true); setPhotos(next); }} />
         {uploadNote ? <p className="text-sm text-slate-600">{uploadNote}</p> : null}
-        <label className="block text-sm font-medium text-navy-900">
-          본문
-          <textarea className={field} rows={8} value={form.content} onChange={(e) => set("content", e.target.value)} />
-        </label>
-        <label className="block text-sm font-medium text-navy-900">
-          준비 과정
-          <textarea className={field} rows={3} value={form.preparationProcess} onChange={(e) => set("preparationProcess", e.target.value)} />
-        </label>
-        <label className="block text-sm font-medium text-navy-900">
-          어려웠던 점
-          <textarea className={field} rows={3} value={form.difficulties} onChange={(e) => set("difficulties", e.target.value)} />
-        </label>
-        <label className="block text-sm font-medium text-navy-900">
-          후배에게 전하는 말
-          <textarea className={field} rows={3} value={form.adviceToJuniors} onChange={(e) => set("adviceToJuniors", e.target.value)} />
-        </label>
+        {photoStatus === "loading" ? <p className="text-sm text-slate-600">기존 사진을 불러오는 중입니다.</p> : null}
+        <div>
+          <p className="text-sm font-medium text-navy-900">경험정보 작성</p>
+          {editId && photoStatus === "loading" ? (
+            <p className="mt-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-6 text-sm text-slate-600">사진을 확인한 뒤 편집기를 엽니다. 기존 사진이 빠지지 않게 하기 위함입니다.</p>
+          ) : (
+          <RichTextEditor
+            key={editId || "new"}
+            initialFields={{
+              content: form.content,
+              preparationProcess: form.preparationProcess,
+              difficulties: form.difficulties,
+              adviceToJuniors: form.adviceToJuniors,
+            }}
+            takenSlots={0}
+            initialDocs={form}
+            existingPhotos={photos}
+            photoStatus={photoStatus}
+            photoReason={photoReason}
+            photoLocked={!photoSaveAllowed(photoStatus)}
+            onRetryPhotos={() => {
+              setPhotoStatus("loading");
+              photoReload.current?.();
+            }}
+            onReady={(api) => {
+              editorApi.current = api;
+            }}
+            onChange={(parts) => {
+              partsRef.current = parts;
+              setForm((current) => ({
+                ...current,
+                content: parts.content,
+                preparationProcess: parts.preparationProcess,
+                difficulties: parts.difficulties,
+                adviceToJuniors: parts.adviceToJuniors,
+                contentDoc: parts.docs.contentDoc,
+                preparationDoc: parts.docs.preparationDoc,
+                difficultiesDoc: parts.docs.difficultiesDoc,
+                adviceDoc: parts.docs.adviceDoc,
+              }));
+              setFormDirty(true);
+            }}
+          />
+          )}
+        </div>
         <fieldset className="text-sm">
           <legend className="text-sm font-medium text-navy-900">태그</legend>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -395,7 +543,14 @@ export function WritePage() {
           ))}
         </fieldset>
         {error && <p className="text-sm text-red-800">{error}</p>}
-        <button type="submit" disabled={busy} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white disabled:opacity-50">
+        {!isSupabaseConfigured() ? (
+          <p className="text-sm leading-[1.6] text-orange-800">지금은 글을 저장할 수 없습니다. 연결을 확인한 뒤 다시 시도해 주세요.</p>
+        ) : (
+          <p className="text-sm leading-[1.6] text-slate-600">
+            작성한 글의 서식과 사진이 함께 저장됩니다. 저장에 실패하더라도 이 화면에서 작성한 내용을 유지하므로 다시 시도할 수 있습니다.
+          </p>
+        )}
+        <button type="submit" disabled={busy || !isSupabaseConfigured() || (Boolean(editId) && !photoSaveAllowed(photoStatus))} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white disabled:opacity-50">
           {busy ? "저장 중" : "제출하기"}
         </button>
       </form>

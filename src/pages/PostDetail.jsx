@@ -3,12 +3,14 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { CommentSection } from "../components/CommentSection";
 import { ContentSection, PreWrap } from "../components/ContentSection";
 import { PostOutline } from "../components/PostOutline";
+import { RichDocView } from "../components/RichDocView";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { watchPostMedia } from "../lib/postMedia";
 import { EngagementBar } from "../components/EngagementBar";
 import { TagList } from "../components/TagList";
 import { REPORT_TYPES } from "../data/constants";
 import { isPublicPost, relatedPosts } from "../domain/post";
+import { galleryWithoutPlacedPhotos, sectionVisible, storedSection } from "../domain/sectionBody";
 import { displayAuthor, formatDate } from "../lib/format";
 import { useApp } from "../store";
 
@@ -36,7 +38,8 @@ export function PostDetailPage() {
         const visible = rows.filter((row) => row.published && !row.revision_id);
         setPhotos(visible);
         setPhotoError("");
-        setPhotoState(visible.length ? "ready" : "empty");
+        setPhotoState(visible.length && visible.some((row) => row.url) ? "ready" : visible.length ? "error" : "empty");
+        if (visible.length && visible.every((row) => !row.url)) setPhotoError("사진 주소를 발급하지 못했습니다.");
       },
       (err) => {
         setPhotoError(err?.message || "사진을 불러오지 못했습니다.");
@@ -65,11 +68,16 @@ export function PostDetailPage() {
     );
   }
 
+  const contentDoc = storedSection(post.contentDoc);
+  const preparationDoc = storedSection(post.preparationDoc);
+  const difficultiesDoc = storedSection(post.difficultiesDoc);
+  const adviceDoc = storedSection(post.adviceDoc);
+  const gallery = galleryWithoutPlacedPhotos(photos, [contentDoc, preparationDoc, difficultiesDoc, adviceDoc]);
   const outline = [
     { id: "section-content", label: "경험 내용" },
-    post.preparationProcess ? { id: "section-preparation", label: "준비 과정" } : null,
-    post.difficulties ? { id: "section-difficulties", label: "어려웠던 점" } : null,
-    post.adviceToJuniors ? { id: "section-advice", label: "후배에게 전하는 말" } : null,
+    sectionVisible(post.preparationProcess, preparationDoc) ? { id: "section-preparation", label: "준비 과정" } : null,
+    sectionVisible(post.difficulties, difficultiesDoc) ? { id: "section-difficulties", label: "어려웠던 점" } : null,
+    sectionVisible(post.adviceToJuniors, adviceDoc) ? { id: "section-advice", label: "후배에게 전하는 말" } : null,
   ].filter(Boolean);
 
   return (
@@ -121,27 +129,27 @@ export function PostDetailPage() {
       {photoState === "loading" ? <p className="text-sm text-slate-600">사진을 불러오는 중</p> : null}
       {photoState === "empty" ? <p className="text-sm text-slate-600">첨부된 사진이 없습니다.</p> : null}
       {photoState === "error" ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
-      {photoState === "ready" ? <PhotoGallery photos={photos} /> : null}
+      {photoState === "ready" && gallery.length ? <PhotoGallery photos={gallery} /> : null}
 
       <ContentSection id="section-content" title="경험 내용">
-        <PreWrap>{post.content}</PreWrap>
+        {contentDoc ? <RichDocView doc={contentDoc} photos={photos} photoState={photoState} photoReason={photoState === "error" ? "catalog" : ""} /> : <PreWrap>{post.content}</PreWrap>}
       </ContentSection>
 
-      {post.preparationProcess ? (
+      {sectionVisible(post.preparationProcess, preparationDoc) ? (
         <ContentSection id="section-preparation" title="준비 과정">
-          <PreWrap>{post.preparationProcess}</PreWrap>
+          {preparationDoc ? <RichDocView doc={preparationDoc} photos={photos} photoState={photoState} photoReason={photoState === "error" ? "catalog" : ""} /> : <PreWrap>{post.preparationProcess}</PreWrap>}
         </ContentSection>
       ) : null}
 
-      {post.difficulties ? (
+      {sectionVisible(post.difficulties, difficultiesDoc) ? (
         <ContentSection id="section-difficulties" title="어려웠던 점">
-          <PreWrap>{post.difficulties}</PreWrap>
+          {difficultiesDoc ? <RichDocView doc={difficultiesDoc} photos={photos} photoState={photoState} photoReason={photoState === "error" ? "catalog" : ""} /> : <PreWrap>{post.difficulties}</PreWrap>}
         </ContentSection>
       ) : null}
 
-      {post.adviceToJuniors ? (
+      {sectionVisible(post.adviceToJuniors, adviceDoc) ? (
         <ContentSection id="section-advice" title="후배에게 전하는 말">
-          <PreWrap>{post.adviceToJuniors}</PreWrap>
+          {adviceDoc ? <RichDocView doc={adviceDoc} photos={photos} photoState={photoState} photoReason={photoState === "error" ? "catalog" : ""} /> : <PreWrap>{post.adviceToJuniors}</PreWrap>}
         </ContentSection>
       ) : null}
 

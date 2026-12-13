@@ -21,10 +21,7 @@ export function Layout() {
               행정학과 경험정보 통합 플랫폼
             </Link>
           </div>
-          <nav className="flex flex-wrap items-center gap-1">
-            <NavLink to="/" end className={navClass}>
-              메인페이지
-            </NavLink>
+          <nav className="flex flex-wrap items-center gap-x-1 gap-y-1 sm:justify-end">
             <NavLink to="/register" className={navClass}>
               경험정보 등록하기
             </NavLink>

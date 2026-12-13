@@ -7,6 +7,10 @@
     "api/ai.js": {
       "includeFiles": "server/**",
       "maxDuration": 30
+    },
+    "api/media-urls.js": {
+      "includeFiles": "server/**",
+      "maxDuration": 30
     }
   },
   "rewrites": [

@@ -2,12 +2,39 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { handleAiRequest } from "./server/aiHandler.js";
-import { handleMediaCleanup, handleMediaUrls } from "./server/mediaCleanup.js";
+import { handleMediaCleanup, handleMediaUrls, readProjectServiceKey, serviceKeyKind } from "./server/mediaCleanup.js";
+
+async function proxyMediaApi(origin, apiPath, req, res) {
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const headers = { "content-type": req.headers["content-type"] || "application/json" };
+  if (req.headers.authorization) headers.authorization = req.headers.authorization;
+  const upstream = await fetch(new URL(apiPath, origin), {
+    method: req.method,
+    headers,
+    body: req.method === "GET" || req.method === "HEAD" ? undefined : Buffer.concat(chunks),
+  });
+  res.statusCode = upstream.status;
+  const type = upstream.headers.get("content-type");
+  if (type) res.setHeader("Content-Type", type);
+  res.setHeader("Cache-Control", "no-store");
+  res.end(Buffer.from(await upstream.arrayBuffer()));
+}
 
 function aiDevApi() {
   return {
     name: "ai-dev-api",
     configureServer(server) {
+      // 개발 서버에서만 동작합니다. 운영 빌드와 Vercel 함수에는 포함되지 않습니다.
+      const serviceKey = readProjectServiceKey(process.cwd());
+      process.env.SUPABASE_SERVICE_ROLE_KEY = serviceKey;
+      const origin = process.env.MEDIA_API_ORIGIN || "https://gachon-g-archive.vercel.app";
+      console.info("[media-urls]", serviceKey ? "local-file" : "proxy", serviceKeyKind(serviceKey));
       server.middlewares.use("/api/ai", (req, res, next) => {
         if (req.method === "OPTIONS") {
           res.statusCode = 204;
@@ -17,9 +44,11 @@ function aiDevApi() {
         handleAiRequest(req, res).catch((err) => next(err));
       });
       server.middlewares.use("/api/media-cleanup", (req, res, next) => {
+        if (!serviceKey) return proxyMediaApi(origin, "/api/media-cleanup", req, res).catch(next);
         handleMediaCleanup(req, res).catch((err) => next(err));
       });
       server.middlewares.use("/api/media-urls", (req, res, next) => {
+        if (!serviceKey) return proxyMediaApi(origin, "/api/media-urls", req, res).catch(next);
         handleMediaUrls(req, res).catch((err) => next(err));
       });
     },
@@ -33,7 +62,7 @@ export default defineConfig(({ mode }) => {
   process.env.VITE_SUPABASE_URL = process.env.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL;
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY =
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = readProjectServiceKey(process.cwd());
   return {
   plugins: [react(), tailwindcss(), aiDevApi()],
   base: "/",

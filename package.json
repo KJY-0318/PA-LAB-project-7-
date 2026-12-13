@@ -11,8 +11,14 @@
     "test:ai": "node server/ai.test.mjs"
   },
   "dependencies": {
-    "openai": "^4.104.0",
     "@supabase/supabase-js": "^2.120.0",
+    "@tiptap/extension-color": "^2.11.7",
+    "@tiptap/extension-text-style": "^2.11.7",
+    "@tiptap/extension-underline": "^2.11.7",
+    "@tiptap/pm": "^2.11.7",
+    "@tiptap/react": "^2.11.7",
+    "@tiptap/starter-kit": "^2.11.7",
+    "openai": "^4.104.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0"

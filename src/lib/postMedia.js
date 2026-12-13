@@ -38,6 +38,14 @@ export async function compressImage(file) {
 
 export { mediaRevisionId } from "./mediaRules";
 
+function mediaRequestError(res, payload) {
+  const err = new Error(payload?.error || "사진을 불러오지 못했습니다.");
+  err.code = payload?.code || (res.status === 403 || res.status === 401 ? "forbidden" : res.status === 502 ? "sign" : "catalog");
+  err.sign = payload?.sign;
+  err.httpStatus = res.status;
+  return err;
+}
+
 async function requestSignedMedia(body) {
   const supabase = getSupabase();
   const token = supabase ? (await supabase.auth.getSession()).data?.session?.access_token : "";
@@ -46,9 +54,16 @@ async function requestSignedMedia(body) {
   const res = await fetch("/api/media-urls", { method: "POST", headers, body: JSON.stringify(body) });
   const payload = await res.json().catch(() => ({}));
   if (!res.ok || payload?.ok === false) {
-    throw new Error(payload?.error || "사진을 불러오지 못했습니다.");
+    throw mediaRequestError(res, payload);
   }
-  return Array.isArray(payload.items) ? payload.items : [];
+  const items = Array.isArray(payload.items) ? payload.items : [];
+  if (missingSignedUrl(items)) {
+    const err = new Error("사진 주소를 발급하지 못했습니다.");
+    err.code = "sign";
+    err.httpStatus = res.status;
+    throw err;
+  }
+  return items;
 }
 
 export function watchPostMedia(postId, revisionId, onRows, onError) {
@@ -72,11 +87,15 @@ export function watchPostMedia(postId, revisionId, onRows, onError) {
     }
   }
   load(0);
-  const timer = setInterval(() => load(0), 25000);
-  return () => {
+  const timer = setInterval(() => load(0), 120000);
+  function stop() {
     stopped = true;
     clearInterval(timer);
+  }
+  stop.reload = () => {
+    if (!stopped) load(0);
   };
+  return stop;
 }
 
 function missingSignedUrl(items) {
@@ -86,8 +105,14 @@ function missingSignedUrl(items) {
 export async function listPostMedia(postId, revisionId = null) {
   if (!postId) return [];
   const items = await requestSignedMedia({ kind: "post", postId, revisionId });
-  if (missingSignedUrl(items)) throw new Error("사진 주소가 비어 있습니다.");
-  return items;
+  return items.map((row) => ({
+    ...row,
+    id: String(row.id || row.mediaId || ""),
+    url: row.url || "",
+    caption: row.caption || "",
+    revision_id: row.revision_id ?? row.revisionId ?? null,
+    published: Boolean(row.published),
+  }));
 }
 
 export async function mediaCounts(ids) {
@@ -158,6 +183,67 @@ export async function deletePostRemote(id, version, reason) {
       return { ...payload, cleanupPending: true };
     }
   }
+}
+
+export async function uploadEditorFiles(postId, pendingIds, files, uploaded, { version, revisionVersion = null, onUploaded }) {
+  const supabase = getSupabase();
+  const next = { ...uploaded };
+  const started = payloadOf((await supabase.rpc("begin_post_media", {
+    p_post_id: postId,
+    p_version: version,
+    p_revision_version: revisionVersion,
+  })).data);
+  if (!started?.ok) {
+    const error = new Error(started?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "사진을 수정할 수 없습니다.");
+    error.keepDraft = true;
+    throw error;
+  }
+  for (const tmpId of pendingIds) {
+    if (next[tmpId]) continue;
+    const item = files.get(tmpId);
+    const source = item?.blob || item?.file;
+    if (!source) {
+      const error = new Error("사진 파일을 찾지 못했습니다. 작성 내용은 이 화면에 남아 있습니다.");
+      error.keepDraft = true;
+      throw error;
+    }
+    const blob = await compressImage(source);
+    const prepared = payloadOf((await supabase.rpc("prepare_post_media", {
+      p_post_id: postId,
+      p_for_revision: started.mode === "revision",
+      p_version: started.edit_version,
+      p_revision_version: started.revision_version,
+    })).data);
+    if (!prepared?.ok) {
+      const error = new Error("사진 업로드를 시작하지 못했습니다. 같은 글에서 다시 시도해 주세요.");
+      error.keepDraft = true;
+      throw error;
+    }
+    const uploadedFile = await supabase.storage.from("post-media").upload(prepared.path, blob, {
+      contentType: "image/jpeg",
+      upsert: false,
+    });
+    if (uploadedFile.error) {
+      const error = new Error(uploadedFile.error.message);
+      error.keepDraft = true;
+      throw error;
+    }
+    const finalized = payloadOf((await supabase.rpc("finalize_post_media", {
+      p_id: prepared.id,
+      p_caption: "",
+      p_sort: 0,
+      p_bytes: blob.size,
+      p_type: "image/jpeg",
+    })).data);
+    if (!finalized?.ok) {
+      const error = new Error("사진 정보를 저장하지 못했습니다. 같은 글에서 다시 시도해 주세요.");
+      error.keepDraft = true;
+      throw error;
+    }
+    next[tmpId] = prepared.id;
+    onUploaded?.(tmpId, prepared.id);
+  }
+  return { uploaded: next, version: started.edit_version, revisionVersion: started.revision_version ?? null };
 }
 
 export async function syncPostPhotos(postId, items, { version, revisionVersion = null, onProgress }) {

@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ContentSection } from "../components/ContentSection";
 import { PostOutline } from "../components/PostOutline";
+import { RichDocView } from "../components/RichDocView";
+import { RichTextEditor } from "../components/RichTextEditor";
+import { galleryWithoutPlacedPhotos, storedSection } from "../domain/sectionBody";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote, watchPostMedia } from "../lib/postMedia";
+import { catalogHttpReason } from "../domain/photoReason";
 import { REVIEW_STATUSES } from "../data/constants";
 import { displayAuthor, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
@@ -27,6 +31,12 @@ export function AdminPostPage() {
   const [preparationProcess, setPreparationProcess] = useState(post?.preparationProcess ?? "");
   const [difficulties, setDifficulties] = useState(post?.difficulties ?? "");
   const [adviceToJuniors, setAdviceToJuniors] = useState(post?.adviceToJuniors ?? "");
+  const [docs, setDocs] = useState({
+    contentDoc: post?.contentDoc || null,
+    preparationDoc: post?.preparationDoc || null,
+    difficultiesDoc: post?.difficultiesDoc || null,
+    adviceDoc: post?.adviceDoc || null,
+  });
   const [summaryText, setSummaryText] = useState((post?.aiSummary || []).join("\n"));
   const [tagsText, setTagsText] = useState((post?.tags || []).join(", "));
   const [msg, setMsg] = useState("");
@@ -34,6 +44,8 @@ export function AdminPostPage() {
   const [photos, setPhotos] = useState([]);
   const [photoState, setPhotoState] = useState("loading");
   const [photoError, setPhotoError] = useState("");
+  const [photoReason, setPhotoReason] = useState("");
+  const photoReload = useRef(null);
 
   useEffect(() => {
     refreshRef.current(true);
@@ -48,26 +60,37 @@ export function AdminPostPage() {
     setPreparationProcess(post.preparationProcess ?? "");
     setDifficulties(post.difficulties ?? "");
     setAdviceToJuniors(post.adviceToJuniors ?? "");
+    setDocs({
+      contentDoc: post.contentDoc || null,
+      preparationDoc: post.preparationDoc || null,
+      difficultiesDoc: post.difficultiesDoc || null,
+      adviceDoc: post.adviceDoc || null,
+    });
     setSummaryText((post.aiSummary || []).join("\n"));
     setTagsText((post.tags || []).join(", "));
   }, [post?.id]);
 
   useEffect(() => {
     if (!id) return undefined;
-    return watchPostMedia(
+    const stop = watchPostMedia(
       id,
       null,
       (rows) => {
         const visible = rows.filter((row) => !row.revision_id);
         setPhotos(visible);
         setPhotoError("");
-        setPhotoState(visible.length ? "ready" : "empty");
+        setPhotoReason("");
+        setPhotoState(visible.length && visible.some((row) => row.url) ? "ready" : visible.length ? "error" : "empty");
+        if (visible.length && visible.every((row) => !row.url)) setPhotoReason("sign");
       },
       (err) => {
         setPhotoError(err?.message || "사진을 불러오지 못했습니다.");
+        setPhotoReason(catalogHttpReason(err?.httpStatus, err?.code, err?.message));
         setPhotoState((current) => (current === "ready" ? "ready" : "error"));
       },
     );
+    photoReload.current = stop.reload;
+    return stop;
   }, [id]);
 
   if (!post) {
@@ -101,6 +124,7 @@ export function AdminPostPage() {
         preparationProcess,
         difficulties,
         adviceToJuniors,
+        ...docs,
         reviewStatus: nextStatus,
         reviewReason: reason,
       });
@@ -153,6 +177,11 @@ export function AdminPostPage() {
     }
   }
 
+  const contentDoc = storedSection(post.contentDoc);
+  const preparationDoc = storedSection(post.preparationDoc);
+  const difficultiesDoc = storedSection(post.difficultiesDoc);
+  const adviceDoc = storedSection(post.adviceDoc);
+  const gallery = galleryWithoutPlacedPhotos(photos, [contentDoc, preparationDoc, difficultiesDoc, adviceDoc]);
   const outline = [
     { id: "section-content", label: "경험 내용" },
     preparationProcess.trim() ? { id: "section-preparation", label: "준비 과정" } : null,
@@ -172,8 +201,13 @@ export function AdminPostPage() {
       </p>
       {photoState === "loading" ? <p className="text-sm text-slate-600">사진을 불러오는 중</p> : null}
       {photoState === "empty" ? <p className="text-sm text-slate-600">첨부된 사진이 없습니다.</p> : null}
-      {photoState === "error" ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
-      {photoState === "ready" ? <PhotoGallery photos={photos} /> : null}
+      {photoState === "error" ? (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+          {photoError}
+          <button type="button" className="ml-2 min-h-11 rounded-md border border-slate-300 px-3 text-navy-900" onClick={() => { setPhotoState("loading"); photoReload.current?.(); }}>사진 다시 불러오기</button>
+        </p>
+      ) : null}
+      {photoState === "ready" && gallery.length ? <PhotoGallery photos={gallery} /> : null}
       <DeletePostButton
         title={post.title}
         requireReason
@@ -216,22 +250,24 @@ export function AdminPostPage() {
       </ContentSection>
 
       <ContentSection id="section-content" title="경험 내용 및 본문">
-        <label className="block text-sm font-medium text-navy-900">
-          본문
-          <textarea className={readingInput} rows={10} value={content} onChange={(e) => setContent(e.target.value)} />
-        </label>
-      </ContentSection>
-
-      <ContentSection id="section-preparation" title="준비 과정">
-        <textarea className={readingInput} rows={4} value={preparationProcess} onChange={(e) => setPreparationProcess(e.target.value)} placeholder="미입력" />
-      </ContentSection>
-
-      <ContentSection id="section-difficulties" title="어려웠던 점">
-        <textarea className={readingInput} rows={4} value={difficulties} onChange={(e) => setDifficulties(e.target.value)} placeholder="미입력" />
-      </ContentSection>
-
-      <ContentSection id="section-advice" title="후배에게 전하는 말">
-        <textarea className={readingInput} rows={4} value={adviceToJuniors} onChange={(e) => setAdviceToJuniors(e.target.value)} placeholder="미입력" />
+        {contentDoc ? <RichDocView doc={contentDoc} photos={photos} photoState={photoState} photoReason={photoReason} onRetryPhotos={() => { setPhotoState("loading"); photoReload.current?.(); }} /> : null}
+        <RichTextEditor
+          key={post.id}
+          initialFields={{ content, preparationProcess, difficulties, adviceToJuniors }}
+          initialDocs={docs}
+          existingPhotos={photos}
+          photoStatus={photoState}
+          photoReason={photoReason}
+          photoLocked={photoState === "loading" || photoState === "error"}
+          onRetryPhotos={() => { setPhotoState("loading"); photoReload.current?.(); }}
+          onChange={(parts) => {
+            setContent(parts.content);
+            setPreparationProcess(parts.preparationProcess);
+            setDifficulties(parts.difficulties);
+            setAdviceToJuniors(parts.adviceToJuniors);
+            setDocs(parts.docs);
+          }}
+        />
       </ContentSection>
 
       <ContentSection title="관련 전공과목 및 기타 정보" tone="muted">

@@ -32,5 +32,5 @@ export function getSupabase(options = {}) {
 
 export function supabaseConfigError() {
   if (isSupabaseConfigured()) return "";
-  return "데이터베이스가 연결되지 않았습니다. VITE_SUPABASE_URL과 VITE_SUPABASE_PUBLISHABLE_KEY를 확인해 주세요.";
+  return "지금은 글을 저장할 수 없습니다. 연결을 확인한 뒤 다시 시도해 주세요.";
 }

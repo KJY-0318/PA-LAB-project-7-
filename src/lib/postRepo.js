@@ -10,6 +10,14 @@ import { readJson, writeJson } from "./storage";
 
 const listeners = new Set();
 
+function richSaveError(error) {
+  const text = String(error?.message || error || "");
+  if (/PGRST202|does not exist|schema cache|function.*commit_rich_post/i.test(text)) {
+    return "지금은 서식과 사진을 함께 저장할 수 없습니다. 작성 내용은 이 화면에 남아 있으니 잠시 후 다시 시도해 주세요.";
+  }
+  return "서식과 사진을 저장하지 못했습니다. 작성 내용은 이 화면에 남아 있으니 다시 시도할 수 있습니다.";
+}
+
 function clearLegacyPostStorage() {
   try {
     localStorage.removeItem("gachon-pa-experience-v1");
@@ -141,6 +149,10 @@ export async function submitExperience(form) {
       preparation_process: form.preparationProcess ?? "",
       difficulties: form.difficulties ?? "",
       advice_to_juniors: form.adviceToJuniors ?? "",
+      content_doc: form.contentDoc ?? null,
+      preparation_doc: form.preparationDoc ?? null,
+      difficulties_doc: form.difficultiesDoc ?? null,
+      advice_doc: form.adviceDoc ?? null,
       job_detail: form.jobDetail ?? "",
       tags: form.tags ?? [],
       ai_summary: form.aiSummary ?? [],
@@ -212,6 +224,10 @@ export async function saveMyPost(id, form, version, revisionVersion = null) {
       preparation_process: form.preparationProcess ?? "",
       difficulties: form.difficulties ?? "",
       advice_to_juniors: form.adviceToJuniors ?? "",
+      content_doc: form.contentDoc ?? null,
+      preparation_doc: form.preparationDoc ?? null,
+      difficulties_doc: form.difficultiesDoc ?? null,
+      advice_doc: form.adviceDoc ?? null,
       job_detail: form.jobDetail ?? "",
       tags: form.tags ?? [],
       related_courses: form.relatedCourses ?? [],
@@ -226,6 +242,63 @@ export async function saveMyPost(id, form, version, revisionVersion = null) {
   if (!payload?.ok) {
     throw new Error(payload?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "저장할 수 없습니다.");
   }
+  return payload;
+}
+
+export async function commitRichPost(id, version, form, media, revisionVersion = null) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error(supabaseConfigError());
+  const { data, error } = await supabase.rpc("commit_rich_post", {
+    p_id: id,
+    p_version: version,
+    p_payload: {
+      title: form.title,
+      content: form.content,
+      experience_type: form.experienceType,
+      career_field: form.careerField,
+      experience_subtype: form.experienceSubtype,
+      campus_experience_kind: form.experienceType === "학교생활경험" ? form.experienceSubtype : "",
+      preparation_period: form.preparationPeriod,
+      preparation_process: form.preparationProcess ?? "",
+      difficulties: form.difficulties ?? "",
+      advice_to_juniors: form.adviceToJuniors ?? "",
+      content_doc: form.contentDoc ?? null,
+      preparation_doc: form.preparationDoc ?? null,
+      difficulties_doc: form.difficultiesDoc ?? null,
+      advice_doc: form.adviceDoc ?? null,
+      job_detail: form.jobDetail ?? "",
+      tags: form.tags ?? [],
+      related_courses: form.relatedCourses ?? [],
+      visibility: form.visibility,
+      consent: form.consent,
+      ai_consent: form.aiConsent,
+      author_name: form.authorName,
+      revision_version: revisionVersion,
+    },
+    p_media: (media || []).map((item) => ({ id: item.id, caption: item.caption || "" })),
+  });
+  if (error) throw new Error(richSaveError(error));
+  const payload = typeof data === "string" ? JSON.parse(data) : data;
+  if (!payload?.ok) {
+    throw new Error(payload?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "문서나 사진 연결을 확인하지 못했습니다. 기존 공개 내용은 유지됩니다.");
+  }
+  return payload;
+}
+
+export async function savePostDocuments(id, version, form) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error(supabaseConfigError());
+  const { data, error } = await supabase.rpc("save_post_documents", {
+    p_id: id,
+    p_version: version,
+    p_content_doc: form.contentDoc ?? null,
+    p_preparation_doc: form.preparationDoc ?? null,
+    p_difficulties_doc: form.difficultiesDoc ?? null,
+    p_advice_doc: form.adviceDoc ?? null,
+  });
+  if (error) throw new Error(richSaveError(error));
+  const payload = typeof data === "string" ? JSON.parse(data) : data;
+  if (!payload?.ok) throw new Error(payload?.code === "conflict" ? "다른 수정이 먼저 저장되었습니다. 다시 열어 주세요." : "서식 문서를 저장하지 못했습니다. 작성 내용은 이 화면에 남아 있습니다.");
   return payload;
 }
 
@@ -320,6 +393,10 @@ export async function updateReview(post, patch) {
   if (!sameText(patch.preparationProcess, post.preparationProcess)) changes.preparation_process = patch.preparationProcess ?? "";
   if (!sameText(patch.difficulties, post.difficulties)) changes.difficulties = patch.difficulties ?? "";
   if (!sameText(patch.adviceToJuniors, post.adviceToJuniors)) changes.advice_to_juniors = patch.adviceToJuniors ?? "";
+  if (patch.contentDoc) changes.content_doc = patch.contentDoc;
+  if (patch.preparationDoc) changes.preparation_doc = patch.preparationDoc;
+  if (patch.difficultiesDoc) changes.difficulties_doc = patch.difficultiesDoc;
+  if (patch.adviceDoc) changes.advice_doc = patch.adviceDoc;
   const updated = await supabase
     .from("posts")
     .update(changes)

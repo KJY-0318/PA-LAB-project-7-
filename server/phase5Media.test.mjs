@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { canDeletePost, mediaRevisionId, photoAcceptError, resubmitSteps, sniffImageMime, visibleMedia } from "../src/lib/mediaRules.js";
-import { SERVICE_ROLE_ENV, confirmedCleanupPaths, fetchWithoutSecretBearer, isNewSecretKey, normalizeServiceKey, removedPaths, storageDetail, storageObjectMissing } from "./mediaCleanup.js";
+import { SERVICE_ROLE_ENV, absoluteSignedUrl, confirmedCleanupPaths, fetchWithoutSecretBearer, isNewSecretKey, mergeSignedRows, normalizeServiceKey, readProjectServiceKey, removedPaths, serviceKeyKind, signedUrlFromStorageItem, storageDetail, storageObjectMissing } from "./mediaCleanup.js";
+
+assert.equal(signedUrlFromStorageItem({ signedURL: "https://signed.example/a" }), "https://signed.example/a");
+assert.equal(signedUrlFromStorageItem({ signedUrl: "https://signed.example/b" }), "https://signed.example/b");
+assert.equal(signedUrlFromStorageItem({ path: "p/x.jpg" }), "");
+assert.equal(serviceKeyKind(""), "empty");
+assert.equal(serviceKeyKind("sb_secret_abc"), "secret");
+assert.equal(absoluteSignedUrl("https://example.supabase.co/storage/v1", { signedURL: "/object/sign/post-media/p/a.jpg?token=x" }), "https://example.supabase.co/storage/v1/object/sign/post-media/p/a.jpg?token=x");
+const merged = mergeSignedRows(
+  [{ id: "1", path: "p/a.jpg" }, { id: "2", path: "p/b.jpg" }],
+  [{ path: "p/a.jpg", signedUrl: "https://signed.example/a" }, { path: "p/b.jpg", error: "Object not found" }],
+  "https://example.supabase.co/storage/v1",
+);
+assert.equal(merged[0].url, "https://signed.example/a");
+assert.equal(merged[1].signCode, "missing");
+assert.equal(readProjectServiceKey("."), "");
 
 assert.equal(sniffImageMime(Uint8Array.from([0xff, 0xd8, 0xff, 0x00])), "image/jpeg");
 assert.equal(sniffImageMime(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");

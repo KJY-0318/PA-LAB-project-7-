@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 function json(res, status, body) {
@@ -32,7 +34,7 @@ function payloadOf(data) {
   return typeof data === "string" ? JSON.parse(data) : data;
 }
 
-export const SIGNED_SECONDS = 30;
+export const SIGNED_SECONDS = 600;
 export const SERVICE_ROLE_ENV = "SUPABASE_SERVICE_ROLE_KEY";
 
 export function normalizeServiceKey(value) {
@@ -41,6 +43,63 @@ export function normalizeServiceKey(value) {
     key = key.slice(1, -1).trim();
   }
   return key;
+}
+
+export function serviceKeyKind(value) {
+  const key = normalizeServiceKey(value);
+  if (!key) return "empty";
+  if (key.startsWith("sb_secret_")) return "secret";
+  if (key.startsWith("eyJ")) return "jwt";
+  return "other";
+}
+
+export function readProjectServiceKey(envDir = process.cwd()) {
+  const files = [".env.development.local", ".env.local", ".env.development", ".env"];
+  for (const name of files) {
+    const file = resolve(envDir, name);
+    if (!existsSync(file)) continue;
+    const text = readFileSync(file, "utf8");
+    const match = text.match(/^\s*SUPABASE_SERVICE_ROLE_KEY\s*=\s*(.*)$/m);
+    if (!match) continue;
+    const key = normalizeServiceKey(match[1]);
+    if (key && key !== "your_service_role_key") return key;
+  }
+  return "";
+}
+
+export function classifySignItemError(error) {
+  const text = `${error?.message || error?.error || error || ""} ${error?.statusCode || error?.status || ""}`.toLowerCase();
+  if (!text.trim()) return "error";
+  if (text.includes("not found") || text.includes("does not exist") || text.includes("404") || text.includes("object not found")) return "missing";
+  if (text.includes("401") || text.includes("403") || text.includes("jwt") || text.includes("invalid") || text.includes("api key") || text.includes("unauthorized")) return "auth";
+  return "error";
+}
+
+export function absoluteSignedUrl(storageApiUrl, item) {
+  const raw = signedUrlFromStorageItem(item);
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const base = String(storageApiUrl || "").replace(/\/$/, "");
+  if (!base) return raw;
+  return raw.startsWith("/") ? `${base}${raw}` : `${base}/${raw}`;
+}
+
+export function mergeSignedRows(rows, signedData, storageApiUrl) {
+  const list = signedData || [];
+  const byPath = new Map();
+  for (const item of list) {
+    const url = absoluteSignedUrl(storageApiUrl, item);
+    if (item?.path && url) byPath.set(item.path, url);
+  }
+  return (rows || []).map((row, index) => {
+    const item = list[index];
+    const url = byPath.get(row.path) || absoluteSignedUrl(storageApiUrl, item) || "";
+    return {
+      ...row,
+      url,
+      signCode: url ? "" : classifySignItemError(item?.error),
+    };
+  });
 }
 
 export function isNewSecretKey(key) {
@@ -80,6 +139,11 @@ export function storageDetail(error) {
 export function storageObjectMissing(error) {
   const text = `${error?.message || ""} ${error?.statusCode || error?.status || ""}`.toLowerCase();
   return text.includes("not found") || text.includes("does not exist") || text.includes("404");
+}
+
+export function signedUrlFromStorageItem(item) {
+  if (!item || typeof item !== "object") return "";
+  return String(item.signedUrl || item.signedURL || item.signed_url || "").trim();
 }
 
 export function confirmedCleanupPaths(requested, removedData, stillPresent) {
@@ -191,51 +255,98 @@ export async function handleMediaUrls(req, res) {
     const serviceKey = normalizeServiceKey(process.env[SERVICE_ROLE_ENV] || "");
     const token = headerValue(req, "authorization").replace(/^Bearer\s+/i, "").trim();
     if (!url || !anon || !serviceKey) {
-      json(res, 500, { ok: false, error: "서버 Storage 설정이 없습니다." });
+      json(res, 500, { ok: false, error: "서버 Storage 설정이 없습니다.", code: "missing_server_storage" });
       return;
     }
     const body = await readBody(req);
     const userClient = createClient(url, anon, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      global: token ? { headers: { Authorization: `Bearer ${token}` } } : {},
+      accessToken: async () => token || null,
     });
     let rows = [];
     if (body.kind === "covers") {
       const ids = Array.isArray(body.ids) ? body.ids.slice(0, 100) : [];
       const listed = await userClient.rpc("list_cover_paths", { p_ids: ids });
       if (listed.error) {
-        json(res, 403, { ok: false, error: "대표 사진을 확인하지 못했습니다." });
+        json(res, 403, { ok: false, error: "대표 사진을 확인하지 못했습니다.", code: "forbidden" });
         return;
       }
       rows = payloadOf(listed.data);
     } else {
+      if (!body.postId) {
+        json(res, 400, { ok: false, error: "게시글 정보가 없습니다.", code: "catalog" });
+        return;
+      }
       const listed = await userClient.rpc("list_post_media", {
         p_post_id: body.postId,
         p_revision_id: body.revisionId || null,
       });
       if (listed.error) {
-        json(res, 403, { ok: false, error: "사진을 확인하지 못했습니다." });
+        json(res, 403, { ok: false, error: "사진을 확인하지 못했습니다.", code: "forbidden" });
         return;
       }
       rows = payloadOf(listed.data);
     }
     if (!Array.isArray(rows) || !rows.length) {
-      json(res, 200, { ok: true, items: [] });
+      json(res, 200, { ok: true, items: [], code: "empty" });
       return;
     }
     const admin = serviceClient(url, serviceKey);
-    const signed = await admin.storage.from("post-media").createSignedUrls(rows.map((row) => row.path).filter(Boolean), SIGNED_SECONDS);
+    const paths = rows.map((row) => row.path).filter(Boolean);
+    const storageApiUrl = `${String(url).replace(/\/$/, "")}/storage/v1`;
+    const signed = await admin.storage.from("post-media").createSignedUrls(paths, SIGNED_SECONDS);
     if (signed.error) {
-      json(res, 502, { ok: false, error: "사진 주소를 만들지 못했습니다." });
+      json(res, 502, {
+        ok: false,
+        error: "사진 주소를 만들지 못했습니다.",
+        code: classifySignItemError(signed.error) === "auth" ? "sign_failed" : "sign_failed",
+        sign: { listed: rows.length, signed: 0, missing: 0, failed: rows.length, batch: classifySignItemError(signed.error) },
+      });
       return;
     }
-    const byPath = new Map((signed.data || []).map((item) => [item.path, item.signedUrl]));
+    let items = mergeSignedRows(rows, signed.data, storageApiUrl);
+    for (let index = 0; index < items.length; index += 1) {
+      if (items[index].url || !rows[index]?.path) continue;
+      const single = await admin.storage.from("post-media").createSignedUrl(rows[index].path, SIGNED_SECONDS);
+      const urlValue = single.error ? "" : absoluteSignedUrl(storageApiUrl, single.data);
+      items[index] = {
+        ...items[index],
+        url: urlValue,
+        signCode: urlValue ? "" : classifySignItemError(single.error),
+      };
+    }
+    const signedCount = items.filter((item) => item.url).length;
+    const missing = items.filter((item) => item.signCode === "missing").length;
+    const authFailed = items.filter((item) => item.signCode === "auth").length;
+    const sign = { listed: items.length, signed: signedCount, missing, failed: items.length - signedCount };
+    if (!signedCount) {
+      json(res, 502, {
+        ok: false,
+        error: missing === items.length ? "저장소에서 사진 파일을 찾지 못했습니다." : "사진 주소를 만들지 못했습니다.",
+        code: missing === items.length ? "file_missing" : authFailed ? "sign_failed" : "sign_failed",
+        sign,
+      });
+      return;
+    }
+    let imageHttp = null;
+    let imageType = "";
+    const probe = items.find((item) => item.url)?.url;
+    if (probe) {
+      try {
+        const image = await fetch(probe, { method: "GET" });
+        imageHttp = image.status;
+        imageType = image.headers.get("content-type") || "";
+      } catch {
+        imageHttp = 0;
+      }
+    }
     json(res, 200, {
       ok: true,
       expiresIn: SIGNED_SECONDS,
-      items: rows.map((row) => ({ ...row, url: byPath.get(row.path) || "" })),
+      sign: { ...sign, imageHttp, imageType: imageType.startsWith("image/") ? imageType.split(";")[0] : "" },
+      items: items.map(({ signCode, ...item }) => item),
     });
   } catch {
-    json(res, 500, { ok: false, error: "사진 주소를 만들지 못했습니다." });
+    json(res, 500, { ok: false, error: "사진 주소를 만들지 못했습니다.", code: "sign_failed" });
   }
 }

@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ContentSection, PreWrap } from "../components/ContentSection";
 import { PostOutline } from "../components/PostOutline";
+import { RichDocView } from "../components/RichDocView";
+import { galleryWithoutPlacedPhotos, sectionVisible, storedSection } from "../domain/sectionBody";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { formatDate } from "../lib/format";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote, mediaRevisionId, watchPostMedia } from "../lib/postMedia";
+import { catalogHttpReason } from "../domain/photoReason";
 import { getMyPost } from "../lib/postRepo";
 import { useApp } from "../store";
 
@@ -33,11 +36,13 @@ export function MyPostPage() {
             const visible = rows.filter((photo) => photo.published || !photo.revision_id);
             setPhotos(visible);
             setPhotoError("");
-            setPhotoState(visible.length ? "ready" : "empty");
+            setPhotoState(visible.length && visible.some((row) => row.url) ? "ready" : visible.length ? "error" : "empty");
+            if (visible.length && visible.every((row) => !row.url)) setPhotoError("사진 주소를 발급하지 못했습니다.");
           },
           (err) => {
             setPhotoError(err?.message || "사진을 불러오지 못했습니다.");
             setPhotoState((current) => (current === "ready" ? "ready" : "error"));
+            if (import.meta.env.DEV) console.info("[photo]", { step: "mypost-error", code: err?.code || "", httpStatus: err?.httpStatus || 0 });
           },
         );
       })
@@ -65,11 +70,12 @@ export function MyPostPage() {
   const post = data.post;
   const source = post.review_status === "승인" ? post : data.revision?.body || post;
   const sections = [
-    { id: "section-content", label: "경험 내용", text: source.content || "" },
-    { id: "section-preparation", label: "준비 과정", text: source.preparation_process || "" },
-    { id: "section-difficulties", label: "어려웠던 점", text: source.difficulties || "" },
-    { id: "section-advice", label: "후배에게 전하는 말", text: source.advice_to_juniors || "" },
-  ].filter((item) => item.id === "section-content" || item.text.trim());
+    { id: "section-content", label: "경험 내용", text: source.content || "", doc: storedSection(source.content_doc) },
+    { id: "section-preparation", label: "준비 과정", text: source.preparation_process || "", doc: storedSection(source.preparation_doc) },
+    { id: "section-difficulties", label: "어려웠던 점", text: source.difficulties || "", doc: storedSection(source.difficulties_doc) },
+    { id: "section-advice", label: "후배에게 전하는 말", text: source.advice_to_juniors || "", doc: storedSection(source.advice_doc) },
+  ].filter((item) => item.id === "section-content" || sectionVisible(item.text, item.doc));
+  const gallery = galleryWithoutPlacedPhotos(photos, sections.map((item) => item.doc));
   const approved = post.review_status === "승인";
   const reason = approved ? "" : post.review_reason;
   return (
@@ -87,11 +93,16 @@ export function MyPostPage() {
       ) : null}
       {photoState === "loading" ? <p className="text-sm text-slate-600">사진을 불러오는 중</p> : null}
       {photoState === "empty" ? <p className="text-sm text-slate-600">첨부된 사진이 없습니다.</p> : null}
-      {photoState === "error" ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
-      {photoState === "ready" ? <PhotoGallery photos={photos} /> : null}
+      {photoState === "error" ? (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+          {photoError}
+          <button type="button" className="ml-2 min-h-11 rounded-md border border-slate-300 px-3 text-navy-900" onClick={() => window.location.reload()}>사진 다시 불러오기</button>
+        </p>
+      ) : null}
+      {photoState === "ready" && gallery.length ? <PhotoGallery photos={gallery} /> : null}
       {sections.map((item) => (
         <ContentSection key={item.id} id={item.id} title={item.label}>
-          <PreWrap>{item.text}</PreWrap>
+          {item.doc ? <RichDocView doc={item.doc} photos={photos} photoState={photoState} photoReason={photoState === "error" ? catalogHttpReason(0, "", photoError) : ""} onRetryPhotos={() => window.location.reload()} /> : <PreWrap>{item.text}</PreWrap>}
         </ContentSection>
       ))}
       <div className="flex flex-wrap gap-2">

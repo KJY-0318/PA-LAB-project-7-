@@ -20,13 +20,13 @@ export async function requestAi(body) {
   try {
     payload = text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(`AI 서버가 JSON을 반환하지 않았습니다. (HTTP ${res.status})`);
+    throw new Error("AI 응답을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
   }
   if (!res.ok && !payload.skipped) {
-    throw new Error(payload.error || payload.reason || `AI 요청에 실패했습니다. (HTTP ${res.status})`);
+    throw new Error(payload.error || payload.reason || "AI 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.");
   }
   if (payload.ok === false && !payload.skipped) {
-    throw new Error(payload.error || payload.reason || `AI 요청에 실패했습니다. (HTTP ${res.status})`);
+    throw new Error(payload.error || payload.reason || "AI 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.");
   }
   return payload;
 }

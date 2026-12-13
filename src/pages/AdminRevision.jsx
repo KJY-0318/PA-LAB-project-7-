@@ -62,7 +62,7 @@ export function AdminRevisionPage() {
   if (!revision || !post) {
     return (
       <section className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <p>수정본을 찾을 수 없습니다. SQL 적용 후 새로고침해 주세요.</p>
+        <p>수정본을 찾을 수 없습니다. 목록을 새로고침한 뒤 다시 열어 주세요.</p>
         <Link to="/admin" className="text-accent-600">검토 목록</Link>
       </section>
     );

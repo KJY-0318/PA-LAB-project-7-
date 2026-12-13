@@ -1,5 +1,5 @@
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { AdminGuard, Layout } from "./components/Layout";
 import { AdminPage } from "./pages/Admin";
 import { AdminPostPage } from "./pages/AdminPost";
@@ -19,6 +19,8 @@ import { StatusPage } from "./pages/Status";
 import { SubmitDonePage } from "./pages/SubmitDone";
 import { WritePage } from "./pages/Write";
 import { StoreProvider } from "./store";
+
+const EditorLabPage = import.meta.env.DEV ? lazy(() => import("./pages/EditorLab.jsx")) : null;
 
 function InviteResume() {
   const { authReady, session } = useApp();
@@ -109,6 +111,9 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/posts/:id" element={<PostDetailPage />} />
             <Route path="/register" element={<WritePage />} />
+            {EditorLabPage ? (
+              <Route path="/dev/editor" element={<Suspense fallback={null}><EditorLabPage /></Suspense>} />
+            ) : null}
             <Route path="/submit/:id" element={<SubmitDonePage />} />
             <Route path="/status" element={<StatusPage />} />
             <Route path="/login" element={<LoginPage />} />
