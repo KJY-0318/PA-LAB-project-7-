@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { CommentSection } from "../components/CommentSection";
 import { ContentSection, PreWrap } from "../components/ContentSection";
+import { PostOutline } from "../components/PostOutline";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { watchPostMedia } from "../lib/postMedia";
 import { EngagementBar } from "../components/EngagementBar";
@@ -64,8 +65,16 @@ export function PostDetailPage() {
     );
   }
 
+  const outline = [
+    { id: "section-content", label: "경험 내용" },
+    post.preparationProcess ? { id: "section-preparation", label: "준비 과정" } : null,
+    post.difficulties ? { id: "section-difficulties", label: "어려웠던 점" } : null,
+    post.adviceToJuniors ? { id: "section-advice", label: "후배에게 전하는 말" } : null,
+  ].filter(Boolean);
+
   return (
-    <article className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+    <>
+    <article className="mx-auto max-w-3xl space-y-8 px-4 pb-24 pt-8 xl:pb-8">
       <Link to={back} className="text-[15px] text-accent-600">
         ← 목록으로
       </Link>
@@ -114,24 +123,24 @@ export function PostDetailPage() {
       {photoState === "error" ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
       {photoState === "ready" ? <PhotoGallery photos={photos} /> : null}
 
-      <ContentSection title="경험 내용">
+      <ContentSection id="section-content" title="경험 내용">
         <PreWrap>{post.content}</PreWrap>
       </ContentSection>
 
       {post.preparationProcess ? (
-        <ContentSection title="준비 과정">
+        <ContentSection id="section-preparation" title="준비 과정">
           <PreWrap>{post.preparationProcess}</PreWrap>
         </ContentSection>
       ) : null}
 
       {post.difficulties ? (
-        <ContentSection title="어려웠던 점">
+        <ContentSection id="section-difficulties" title="어려웠던 점">
           <PreWrap>{post.difficulties}</PreWrap>
         </ContentSection>
       ) : null}
 
       {post.adviceToJuniors ? (
-        <ContentSection title="후배에게 전하는 말">
+        <ContentSection id="section-advice" title="후배에게 전하는 말">
           <PreWrap>{post.adviceToJuniors}</PreWrap>
         </ContentSection>
       ) : null}
@@ -190,5 +199,7 @@ export function PostDetailPage() {
         {reportMsg && <p className="text-sm text-emerald-900">{reportMsg}</p>}
       </form>
     </article>
+    <PostOutline items={outline} />
+    </>
   );
 }

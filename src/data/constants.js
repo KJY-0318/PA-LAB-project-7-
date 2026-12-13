@@ -55,6 +55,7 @@ export const KEYS = {
 };
 
 export const SORTS = [
+  { id: "relevance", label: "관련도순" },
   { id: "latest", label: "최신순" },
   { id: "oldest", label: "오래된순" },
   { id: "views", label: "조회수 높은순" },

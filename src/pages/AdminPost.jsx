@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ContentSection } from "../components/ContentSection";
+import { PostOutline } from "../components/PostOutline";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote, watchPostMedia } from "../lib/postMedia";
@@ -9,6 +10,7 @@ import { displayAuthor, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
 
 const input = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base leading-[1.65]";
+const readingInput = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-3 text-[17px] leading-[1.8] text-slate-900 sm:text-[18px]";
 
 export function AdminPostPage() {
   const { id } = useParams();
@@ -151,8 +153,16 @@ export function AdminPostPage() {
     }
   }
 
+  const outline = [
+    { id: "section-content", label: "경험 내용" },
+    preparationProcess.trim() ? { id: "section-preparation", label: "준비 과정" } : null,
+    difficulties.trim() ? { id: "section-difficulties", label: "어려웠던 점" } : null,
+    adviceToJuniors.trim() ? { id: "section-advice", label: "후배에게 전하는 말" } : null,
+  ].filter(Boolean);
+
   return (
-    <section className="mx-auto max-w-3xl space-y-5 px-4 py-8">
+    <>
+    <section className="mx-auto max-w-3xl space-y-8 px-4 pb-24 pt-8 xl:pb-8">
       <Link to="/admin" className="text-[15px] text-accent-600">
         ← 검토 목록
       </Link>
@@ -205,23 +215,23 @@ export function AdminPostPage() {
         </label>
       </ContentSection>
 
-      <ContentSection title="경험 내용 및 본문">
+      <ContentSection id="section-content" title="경험 내용 및 본문">
         <label className="block text-sm font-medium text-navy-900">
           본문
-          <textarea className={input} rows={10} value={content} onChange={(e) => setContent(e.target.value)} />
+          <textarea className={readingInput} rows={10} value={content} onChange={(e) => setContent(e.target.value)} />
         </label>
       </ContentSection>
 
-      <ContentSection title="준비 과정">
-        <textarea className={input} rows={4} value={preparationProcess} onChange={(e) => setPreparationProcess(e.target.value)} placeholder="미입력" />
+      <ContentSection id="section-preparation" title="준비 과정">
+        <textarea className={readingInput} rows={4} value={preparationProcess} onChange={(e) => setPreparationProcess(e.target.value)} placeholder="미입력" />
       </ContentSection>
 
-      <ContentSection title="어려웠던 점">
-        <textarea className={input} rows={4} value={difficulties} onChange={(e) => setDifficulties(e.target.value)} placeholder="미입력" />
+      <ContentSection id="section-difficulties" title="어려웠던 점">
+        <textarea className={readingInput} rows={4} value={difficulties} onChange={(e) => setDifficulties(e.target.value)} placeholder="미입력" />
       </ContentSection>
 
-      <ContentSection title="후배에게 전하는 말">
-        <textarea className={input} rows={4} value={adviceToJuniors} onChange={(e) => setAdviceToJuniors(e.target.value)} placeholder="미입력" />
+      <ContentSection id="section-advice" title="후배에게 전하는 말">
+        <textarea className={readingInput} rows={4} value={adviceToJuniors} onChange={(e) => setAdviceToJuniors(e.target.value)} placeholder="미입력" />
       </ContentSection>
 
       <ContentSection title="관련 전공과목 및 기타 정보" tone="muted">
@@ -280,5 +290,7 @@ export function AdminPostPage() {
         {msg && <p className="mt-3 text-sm text-navy-800">{msg}</p>}
       </ContentSection>
     </section>
+    <PostOutline items={outline} />
+    </>
   );
 }

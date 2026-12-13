@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ContentSection, PreWrap } from "../components/ContentSection";
+import { PostOutline } from "../components/PostOutline";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { formatDate } from "../lib/format";
@@ -62,10 +63,18 @@ export function MyPostPage() {
     return <section className="mx-auto max-w-3xl px-4 py-16 text-center text-slate-600">불러오는 중입니다.</section>;
   }
   const post = data.post;
+  const source = post.review_status === "승인" ? post : data.revision?.body || post;
+  const sections = [
+    { id: "section-content", label: "경험 내용", text: source.content || "" },
+    { id: "section-preparation", label: "준비 과정", text: source.preparation_process || "" },
+    { id: "section-difficulties", label: "어려웠던 점", text: source.difficulties || "" },
+    { id: "section-advice", label: "후배에게 전하는 말", text: source.advice_to_juniors || "" },
+  ].filter((item) => item.id === "section-content" || item.text.trim());
   const approved = post.review_status === "승인";
   const reason = approved ? "" : post.review_reason;
   return (
-    <article className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+    <>
+    <article className="mx-auto max-w-3xl space-y-8 px-4 pb-24 pt-8 xl:pb-8">
       <Link to="/mypage" className="text-[15px] text-accent-600">← 마이페이지</Link>
       <header>
         <p className="text-sm text-slate-600">
@@ -80,7 +89,11 @@ export function MyPostPage() {
       {photoState === "empty" ? <p className="text-sm text-slate-600">첨부된 사진이 없습니다.</p> : null}
       {photoState === "error" ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{photoError}</p> : null}
       {photoState === "ready" ? <PhotoGallery photos={photos} /> : null}
-      <ContentSection title="본문"><PreWrap>{post.content}</PreWrap></ContentSection>
+      {sections.map((item) => (
+        <ContentSection key={item.id} id={item.id} title={item.label}>
+          <PreWrap>{item.text}</PreWrap>
+        </ContentSection>
+      ))}
       <div className="flex flex-wrap gap-2">
         <Link to={`/mypage/posts/${post.id}/edit`} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] text-white">
           {post.review_status === "수정 요청" ? "수정 후 재제출" : "수정하기"}
@@ -95,5 +108,7 @@ export function MyPostPage() {
         />
       </div>
     </article>
+    <PostOutline items={sections.map(({ id, label }) => ({ id, label }))} />
+    </>
   );
 }
