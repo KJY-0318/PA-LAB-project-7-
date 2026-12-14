@@ -26,6 +26,11 @@ async function proxyMediaApi(origin, apiPath, req, res) {
   res.end(Buffer.from(await upstream.arrayBuffer()));
 }
 
+function usableSecret(value) {
+  const text = String(value || "").trim();
+  return text && text !== "undefined" && text !== "null" ? text : "";
+}
+
 function aiDevApi() {
   return {
     name: "ai-dev-api",
@@ -34,8 +39,11 @@ function aiDevApi() {
       const serviceKey = readProjectServiceKey(process.cwd());
       process.env.SUPABASE_SERVICE_ROLE_KEY = serviceKey;
       const origin = process.env.MEDIA_API_ORIGIN || "https://gachon-g-archive.vercel.app";
+      const localAiKey = usableSecret(process.env.OPENAI_API_KEY);
       console.info("[media-urls]", serviceKey ? "local-file" : "proxy", serviceKeyKind(serviceKey));
+      console.info("[ai]", localAiKey ? "local-key" : "proxy");
       server.middlewares.use("/api/ai", (req, res, next) => {
+        if (!localAiKey) return proxyMediaApi(origin, "/api/ai", req, res).catch(next);
         if (req.method === "OPTIONS") {
           res.statusCode = 204;
           res.end();
@@ -57,8 +65,11 @@ function aiDevApi() {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || env.OPENAI_API_KEY;
-  process.env.OPENAI_MODEL = process.env.OPENAI_MODEL || env.OPENAI_MODEL;
+  const openaiKey = usableSecret(process.env.OPENAI_API_KEY) || usableSecret(env.OPENAI_API_KEY);
+  if (openaiKey) process.env.OPENAI_API_KEY = openaiKey;
+  else delete process.env.OPENAI_API_KEY;
+  const openaiModel = usableSecret(process.env.OPENAI_MODEL) || usableSecret(env.OPENAI_MODEL);
+  if (openaiModel) process.env.OPENAI_MODEL = openaiModel;
   process.env.VITE_SUPABASE_URL = process.env.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL;
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY =
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY;

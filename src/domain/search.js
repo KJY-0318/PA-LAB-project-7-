@@ -49,9 +49,33 @@ function byNewest(a, b) {
   return a.createdAt < b.createdAt ? 1 : -1;
 }
 
-export function sortPosts(posts, sort, likesOf, viewsOf, query, scope) {
+export function selectedTags(value) {
+  const list = Array.isArray(value) ? value : value ? [value] : [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const tag = String(raw ?? "").trim();
+    if (!tag || seen.has(tag)) continue;
+    seen.add(tag);
+    out.push(tag);
+  }
+  return out;
+}
+
+export function tagMatchCount(post, tags) {
+  const selected = selectedTags(tags);
+  const have = new Set(searchableAiTags(post));
+  return selected.filter((tag) => have.has(tag)).length;
+}
+
+export function sortPosts(posts, sort, likesOf, viewsOf, query, scope, tags) {
+  const selected = selectedTags(tags);
   const copy = [...posts];
   copy.sort((a, b) => {
+    if (sort === "relevance" && selected.length) {
+      const matched = tagMatchCount(b, selected) - tagMatchCount(a, selected);
+      if (matched !== 0) return matched;
+    }
     if (sort === "relevance") {
       const rank = relevanceRank(a, query, scope) - relevanceRank(b, query, scope);
       if (rank !== 0) return rank;
@@ -76,17 +100,46 @@ export function sortPosts(posts, sort, likesOf, viewsOf, query, scope) {
   return copy;
 }
 
+export function searchableAiTags(post) {
+  if (post?.consent !== "동의" || post?.reviewStatus !== "승인") return [];
+  if (post?.aiConsent != null && post?.aiConsent !== "동의") return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of post?.aiTags || []) {
+    const tag = String(raw ?? "").trim();
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+    if (out.length === 5) break;
+  }
+  return out;
+}
+
+export function popularTags(posts) {
+  const counts = new Map();
+  for (const post of posts || []) {
+    for (const tag of searchableAiTags(post)) {
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko"))
+    .map(([tag]) => tag);
+}
+
 export function applyFilters(posts, filters) {
   return posts.filter((post) => {
     if (filters.tab && filters.tab !== "전체" && post.experienceType !== filters.tab) return false;
     if (filters.careerField && post.careerField !== filters.careerField) return false;
     if (filters.subtype && post.experienceSubtype !== filters.subtype) return false;
-    if (filters.tag && !(post.tags || []).includes(filters.tag)) return false;
+    const tags = selectedTags(filters.tags ?? filters.tag);
+    if (tags.length && !tags.some((tag) => searchableAiTags(post).includes(tag))) return false;
     return postMatchesQuery(post, filters.query, filters.scope);
   });
 }
 
-export function resolveSort(query, sortParam, knownSorts) {
+export function resolveSort(query, sortParam, knownSorts, tags) {
   if (knownSorts.includes(sortParam)) return sortParam;
-  return normalizeQuery(query) ? "relevance" : "latest";
+  return normalizeQuery(query) || selectedTags(tags).length ? "relevance" : "latest";
 }

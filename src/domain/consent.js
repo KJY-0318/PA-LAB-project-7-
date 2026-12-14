@@ -5,3 +5,9 @@ export const AI_CONSENT_VERSION = "ai-v1-draft";
 export function validConsentForm({ privacyConsent, consent, aiConsent }) {
   return privacyConsent === true && ["동의", "미동의"].includes(consent) && ["동의", "미동의"].includes(aiConsent);
 }
+
+/** New posts must accept privacy and public sharing. AI stays optional. */
+export function validNewConsentForm({ privacyConsent, consent, aiConsent }) {
+  const ai = aiConsent == null || aiConsent === "" ? "미동의" : aiConsent;
+  return privacyConsent === true && consent === "동의" && ["동의", "미동의"].includes(ai);
+}

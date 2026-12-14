@@ -38,7 +38,7 @@ export function AdminPostPage() {
     adviceDoc: post?.adviceDoc || null,
   });
   const [summaryText, setSummaryText] = useState((post?.aiSummary || []).join("\n"));
-  const [tagsText, setTagsText] = useState((post?.tags || []).join(", "));
+  const [tagsText, setTagsText] = useState((post?.aiTags || []).join(", "));
   const [msg, setMsg] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [photos, setPhotos] = useState([]);
@@ -67,7 +67,7 @@ export function AdminPostPage() {
       adviceDoc: post.adviceDoc || null,
     });
     setSummaryText((post.aiSummary || []).join("\n"));
-    setTagsText((post.tags || []).join(", "));
+    setTagsText((post.aiTags || []).join(", "));
   }, [post?.id]);
 
   useEffect(() => {
@@ -235,8 +235,7 @@ export function AdminPostPage() {
 
       <ContentSection title="기본 경험정보" tone="muted">
         <dl className="grid gap-2 text-sm leading-[1.65] text-slate-700 sm:grid-cols-2">
-          <div>경험 유형: {post.experienceType || "미입력"}</div>
-          <div>경험 세부 유형: {post.experienceSubtype || "미입력"}</div>
+          <div>글 종류: {post.experienceType || "미입력"}</div>
           <div>진로 분야: {post.careerField || "미입력"}</div>
           <div>준비기간: {post.preparationPeriod || "미입력"}</div>
           <div>작성자가 입력한 이름: {post.authorName || "미입력"}</div>
@@ -279,7 +278,7 @@ export function AdminPostPage() {
 
       <ContentSection title="AI 3줄 요약 및 자동 태그" tone="ai">
         <p className="text-sm text-slate-600">
-          상태: {post.aiStatus || "none"} · AI 동의: {post.aiConsent || "미동의"} · 태그 {post.tags?.length || 0}개 · 요약 {post.aiSummary?.length === 3 ? "있음" : "없음"}
+          상태: {post.aiStatus || "none"} · AI 동의: {post.aiConsent || "미동의"} · AI 태그 {post.aiTags?.length || 0}개 · 요약 {post.aiSummary?.length === 3 ? "있음" : "없음"}
         </p>
         <p className="mt-2 text-[13px] text-slate-500">작성자 원문과 별도로, AI가 생성하거나 관리자가 수정한 내용입니다.</p>
         <label className="mt-4 block text-sm font-medium">
@@ -287,7 +286,7 @@ export function AdminPostPage() {
           <textarea className={input} rows={3} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />
         </label>
         <label className="mt-4 block text-sm font-medium">
-          태그 (쉼표로 구분, 3~7개)
+          AI 태그 (쉼표로 구분, 최대 5개)
           <input className={input} value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
         </label>
         <div className="mt-3 flex flex-wrap gap-2">

@@ -125,7 +125,6 @@ async function generateOne(supabase, postId, { force = false } = {}) {
     const saved = await writePost(supabase, post, {
       ai_summary: result.summary,
       ai_tags: result.tags,
-      tags: result.tags,
       ai_generated_at: new Date().toISOString(),
       ai_status: "ready",
       ai_content_hash: hash,
@@ -176,8 +175,8 @@ export async function handleAiRequest(req, res) {
         json(res, 400, { ok: false, error: "요약은 3문장이어야 합니다." });
         return;
       }
-      if (tags.length < 3 || tags.length > 7) {
-        json(res, 400, { ok: false, error: "태그는 3~7개여야 합니다." });
+      if (tags.length > 5) {
+        json(res, 400, { ok: false, error: "태그는 5개 이하여야 합니다." });
         return;
       }
       const { data: post, error } = await supabase.from("posts").select("id, edit_version, ai_consent, consent, review_status").eq("id", body.postId).maybeSingle();
@@ -187,7 +186,6 @@ export async function handleAiRequest(req, res) {
       }
       const saved = await writePost(supabase, post, {
         ai_summary: summary,
-        tags,
         ai_tags: tags,
         ai_status: "ready",
         summary_source: "admin",

@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { createHash } from "node:crypto";
 import { contentHashParts, stripPersonalInfo } from "./aiSanitize.js";
-import { uniqueTags, validateAiPayload } from "./aiValidate.js";
+import { validateAiPayload } from "./aiValidate.js";
 
 export const DEFAULT_MODEL = "gpt-4o-mini";
 export const MAX_OUTPUT_TOKENS = 400;
@@ -20,8 +20,10 @@ function systemPrompt() {
     "summary는 정확히 3개의 한국어 문장입니다.",
     "합격수기는 합격 분야, 준비 과정, 핵심 전략/조언을 중심으로 요약하세요.",
     "학교생활경험은 활동 내용, 주요 경험, 성과/조언을 중심으로 요약하세요.",
-    "tags는 3~7개. 진로 분야, 시험 종류, 직무, 준비 기간, 자격증, 대외활동, 공부 방법을 우선하세요.",
-    "비슷한 태그는 하나로 통일하고 중복을 제거하세요.",
+    "tags는 2~5개만 출력하세요. 원문에 근거가 부족하면 태그를 비워도 됩니다. 5개를 넘기지 마세요.",
+    "제목과 본문에 실제로 있는 시험, 직무, 제도, 활동만 태그로 쓰세요.",
+    "시험, 준비, 공부, 후기, 경험처럼 거의 모든 글에 해당하는 말은 빼세요.",
+    "같은 뜻의 태그는 하나만 남기세요.",
   ].join(" ");
 }
 
@@ -59,11 +61,9 @@ export async function generateSummaryAndTags(post) {
   });
   const text = completion.choices?.[0]?.message?.content || "";
   const parsed = validateAiPayload(text);
-  const extra = uniqueTags(post.tags);
-  const tags = uniqueTags([...parsed.tags, ...extra]);
   return {
     summary: parsed.summary,
-    tags: tags.length >= 3 ? tags : parsed.tags,
+    tags: parsed.tags,
     model,
   };
 }

@@ -465,8 +465,10 @@ function placedMediaIds(doc) {
   return ids;
 }
 
-export function RichTextEditor({ initialFields, initialDocs, existingPhotos = [], onChange, onReady, takenSlots = 0, photoStatus = "ready", photoReason = "", photoLocked = false, onRetryPhotos }) {
+export function RichTextEditor({ initialFields, initialDocs, existingPhotos = [], restoreFiles = [], onChange, onReady, takenSlots = 0, photoStatus = "ready", photoReason = "", photoLocked = false, onRetryPhotos }) {
   const filesRef = useRef(new Map());
+  const restoreFilesRef = useRef(restoreFiles);
+  restoreFilesRef.current = restoreFiles;
   const editorRef = useRef(null);
   const takenRef = useRef(takenSlots);
   const onChangeRef = useRef(onChange);
@@ -631,6 +633,10 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
     },
     onCreate: ({ editor: current }) => {
       editorRef.current = current;
+      for (const item of restoreFilesRef.current || []) {
+        if (!item?.id || !item.blob || filesRef.current.has(item.id)) continue;
+        filesRef.current.set(item.id, { id: item.id, blob: item.blob, url: URL.createObjectURL(item.blob), name: item.name || "photo" });
+      }
       attachExistingPhotos(current, existingPhotos, filesRef.current);
       publishPhotoCatalog({ files: filesRef.current, photos: existingPhotos, status: photoStatus, reason: photoReason });
       onReady?.({ files: filesRef });

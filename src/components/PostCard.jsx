@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { postExcerpt } from "../domain/post";
+import { searchableAiTags } from "../domain/search";
 import { displayAuthor, formatDate } from "../lib/format";
 import { useApp } from "../store";
 import { EngagementBar } from "./EngagementBar";
@@ -13,7 +14,9 @@ export function PostCard({ post }) {
       <Link to={`/posts/${post.id}`} state={{ fromSearch: location.search }} className="flex flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded bg-navy-900 px-2 py-0.5 text-[13px] font-medium text-white">{post.experienceType}</span>
-          <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.experienceSubtype}</span>
+          {post.careerField ? (
+            <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.careerField}</span>
+          ) : null}
           {post.isVirtual ? (
             <span className="rounded bg-slate-100 px-2 py-0.5 text-[13px] text-slate-600">가상 예시</span>
           ) : null}
@@ -37,15 +40,11 @@ export function PostCard({ post }) {
             <dt className="inline">작성일 </dt>
             <dd className="inline">{formatDate(post.createdAt)}</dd>
           </div>
-          <div className="col-span-2">
-            <dt className="inline">진로 분야 </dt>
-            <dd className="inline">{post.careerField}</dd>
-          </div>
         </dl>
       </Link>
-      {post.tags?.length ? (
+      {searchableAiTags(post).length ? (
         <div className="mt-4">
-          <TagList tags={post.tags} limit={4} />
+          <TagList tags={searchableAiTags(post)} limit={4} />
         </div>
       ) : null}
       <div className="mt-4 border-t border-slate-100 pt-4">

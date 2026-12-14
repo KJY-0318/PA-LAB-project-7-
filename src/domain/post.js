@@ -6,6 +6,7 @@ import {
   PASS_SUBTYPES,
   REVIEW_STATUSES,
 } from "../data/constants";
+import { searchableAiTags } from "./search.js";
 const TEST_TITLE_PREFIXES = ["연결 테스트 글", "웹 등록 연결 테스트", "미동의 승인차단 테스트"];
 
 export function isPublicPost(post) {
@@ -76,7 +77,7 @@ export function normalizePost(raw) {
     aiStatus: raw.aiStatus || "none",
     aiGeneratedAt: raw.aiGeneratedAt || "",
     aiContentHash: raw.aiContentHash || "",
-    aiConsent: raw.aiConsent === "동의" ? "동의" : "미동의",
+    aiConsent: raw.aiConsent == null || raw.aiConsent === "" ? undefined : raw.aiConsent === "동의" ? "동의" : "미동의",
     summarySource: raw.summarySource || "seed-example",
     tags: Array.isArray(raw.tags) ? raw.tags.filter((x) => typeof x === "string") : [],
     createdAt: raw.createdAt || "2026-01-01",
@@ -124,11 +125,11 @@ export function postExcerpt(post) {
 
 export function relatedPosts(current, posts, limit = 3) {
   if (!current) return [];
-  const mine = new Set((current.tags || []).map((t) => t.toLowerCase()));
+  const mine = new Set(searchableAiTags(current).map((t) => t.toLowerCase()));
   return posts
     .filter((p) => p.id !== current.id && isPublicPost(p))
     .map((p) => {
-      const shared = (p.tags || []).filter((t) => mine.has(String(t).toLowerCase())).length;
+      const shared = searchableAiTags(p).filter((t) => mine.has(t.toLowerCase())).length;
       const career = p.careerField === current.careerField ? 2 : 0;
       const type = p.experienceType === current.experienceType ? 1 : 0;
       return { post: p, score: shared * 2 + career + type, shared };

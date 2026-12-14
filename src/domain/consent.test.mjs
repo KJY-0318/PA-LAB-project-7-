@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AI_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION, validConsentForm } from "./consent.js";
+import { AI_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION, validConsentForm, validNewConsentForm } from "./consent.js";
 
 assert.equal(validConsentForm({ privacyConsent: false, consent: "동의", aiConsent: "미동의" }), false);
 assert.equal(validConsentForm({ privacyConsent: true, consent: null, aiConsent: "미동의" }), false);
 assert.equal(validConsentForm({ privacyConsent: true, consent: "미동의", aiConsent: "미동의" }), true);
 assert.equal(validConsentForm({ privacyConsent: true, consent: "동의", aiConsent: "동의" }), true);
+assert.equal(validNewConsentForm({ privacyConsent: true, consent: "미동의", aiConsent: "미동의" }), false);
+assert.equal(validNewConsentForm({ privacyConsent: false, consent: "동의", aiConsent: null }), false);
+assert.equal(validNewConsentForm({ privacyConsent: true, consent: "동의", aiConsent: null }), true);
+assert.equal(validNewConsentForm({ privacyConsent: true, consent: "동의", aiConsent: "동의" }), true);
 assert.match(PRIVACY_CONSENT_VERSION, /draft/);
 assert.match(PUBLIC_CONSENT_VERSION, /draft/);
 assert.match(AI_CONSENT_VERSION, /draft/);
@@ -17,11 +21,19 @@ const rollback = readFileSync(new URL("../../supabase/privacy-consent-v1-rollbac
 
 assert.match(write, /consent: null/);
 assert.match(write, /privacyConsent: null/);
-assert.match(write, /aiConsent: "미동의"/);
+assert.match(write, /aiConsent: null/);
+assert.match(write, /source\.ai_consent === "동의" \? "동의" : "미동의"/);
 assert.match(write, /필수 개인정보 수집·이용 동의를 확인해 주세요\./);
 assert.match(write, /setError\("공개 여부를 직접 선택해 주세요\."\);\s*return;/);
 assert.match(write, /개인정보 수집 및 이용 동의 \(필수\)/);
 assert.match(write, /경험정보 공개 동의 \(선택\)/);
+assert.match(write, /경험정보 공개 동의 \(필수\)/);
+assert.match(write, /validNewConsentForm/);
+assert.match(repo, /validNewConsentForm/);
+const requiredPublic = readFileSync(new URL("../../supabase/public-consent-required-new.sql", import.meta.url), "utf8");
+assert.match(requiredPublic, /경험정보 공개 동의가 필요합니다/);
+assert.match(requiredPublic, /submit_experience_with_consent/);
+assert.doesNotMatch(requiredPublic, /save_my_post_with_consent|commit_rich_post_with_consent/);
 assert.match(write, /AI 활용 동의 \(선택\)/);
 const consentStart = write.indexOf('<div className="space-y-4 py-1">');
 const consentArea = write.slice(consentStart, write.indexOf("{error &&", consentStart));

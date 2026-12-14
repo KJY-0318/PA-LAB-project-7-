@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { applyFilters, normalizeQuery, postMatchesQuery, relevanceRank, resolveSort, sortPosts } from "./search.js";
+import { applyFilters, normalizeQuery, popularTags, postMatchesQuery, relevanceRank, resolveSort, sortPosts, tagMatchCount } from "./search.js";
 
 const likesOf = (id) => ({ a: 1, b: 5, c: 5 }[id] || 0);
 const viewsOf = (post) => ({ a: 3, b: 9, c: 9 }[post.id] || 0);
@@ -78,6 +78,8 @@ assert.equal(resolveSort("", null, ["relevance", "latest"]), "latest");
 assert.equal(resolveSort("면접", null, ["relevance", "latest"]), "relevance");
 assert.equal(resolveSort("면접", "views", ["relevance", "latest", "views"]), "views");
 assert.equal(resolveSort("", "likes", ["relevance", "latest", "likes"]), "likes");
+assert.equal(resolveSort("", null, ["relevance", "latest"], ["공무원"]), "relevance");
+assert.equal(resolveSort("면접", null, ["relevance", "latest"], ["공무원"]), "relevance");
 
 const newest = sortPosts(
   [post({ id: "a", createdAt: "2024-01-01" }), post({ id: "b", createdAt: "2024-02-01" })],
@@ -89,14 +91,73 @@ const newest = sortPosts(
 ).map((item) => item.id);
 assert.deepEqual(newest, ["b", "a"]);
 
+function publicAi(partial) {
+  return post({
+    consent: "동의",
+    reviewStatus: "승인",
+    aiConsent: "동의",
+    ...partial,
+  });
+}
+
 const filtered = applyFilters(
   [
-    post({ id: "keep", title: "면접", experienceType: "교내활동", careerField: "공무원", experienceSubtype: "공무원 시험", tags: ["전공"] }),
-    post({ id: "other-type", title: "면접", experienceType: "대외활동", careerField: "공무원", experienceSubtype: "공무원 시험", tags: ["전공"] }),
-    post({ id: "no-word", title: "설명회", experienceType: "교내활동", careerField: "공무원", experienceSubtype: "공무원 시험", tags: ["전공"] }),
+    publicAi({ id: "keep", title: "면접", experienceType: "교내활동", careerField: "공무원", experienceSubtype: "공무원 시험", tags: ["작성자"], aiTags: ["전공"] }),
+    publicAi({ id: "other-type", title: "면접", experienceType: "대외활동", careerField: "공무원", experienceSubtype: "공무원 시험", aiTags: ["전공"] }),
+    publicAi({ id: "no-word", title: "설명회", experienceType: "교내활동", careerField: "공무원", experienceSubtype: "공무원 시험", aiTags: ["전공"] }),
+    publicAi({ id: "author-only", title: "면접", experienceType: "교내활동", experienceSubtype: "공무원 시험", tags: ["전공"], aiTags: [] }),
+    post({ id: "private", title: "면접", experienceType: "교내활동", experienceSubtype: "공무원 시험", consent: "미동의", reviewStatus: "승인", aiConsent: "동의", aiTags: ["전공"] }),
   ],
   { query: "면접", scope: "all", tab: "교내활동", careerField: "공무원", subtype: "공무원 시험", tag: "전공" }
 );
 assert.deepEqual(filtered.map((item) => item.id), ["keep"]);
+
+assert.deepEqual(
+  popularTags([
+    publicAi({ aiTags: ["면접", "NCS", "면접"] }),
+    publicAi({ aiTags: ["면접", "  "] }),
+    publicAi({ aiTags: ["NCS"], tags: ["작성자만"] }),
+    publicAi({ aiConsent: "미동의", aiTags: ["숨김"] }),
+    publicAi({ aiTags: [] }),
+  ]),
+  ["면접", "NCS"]
+);
+assert.deepEqual(
+  popularTags([
+    publicAi({ aiTags: ["교환학생"] }),
+    publicAi({ aiTags: ["인턴"] }),
+    publicAi({ aiTags: ["교환학생"] }),
+  ]),
+  ["교환학생", "인턴"]
+);
+assert.deepEqual(popularTags([]), []);
+assert.deepEqual(
+  popularTags([
+    post({ consent: "동의", reviewStatus: "승인", aiTags: ["공개태그"] }),
+    post({ consent: "동의", reviewStatus: "검토대기", aiConsent: "동의", aiTags: ["대기"] }),
+    post({ consent: "미동의", reviewStatus: "승인", aiConsent: "동의", aiTags: ["비공개"] }),
+    post({ consent: "동의", reviewStatus: "승인", aiConsent: "미동의", aiTags: ["철회"] }),
+  ]),
+  ["공개태그"]
+);
+
+const tagPosts = [
+  publicAi({ id: "all", createdAt: "2020-01-01", aiTags: ["공무원", "NCS", "필기시험"] }),
+  publicAi({ id: "two", createdAt: "2024-01-01", aiTags: ["공무원", "NCS"] }),
+  publicAi({ id: "one", createdAt: "2024-06-01", aiTags: ["필기시험"] }),
+  publicAi({ id: "none", createdAt: "2024-07-01", aiTags: ["면접"] }),
+];
+const tagFilters = { query: "", scope: "all", tab: "전체", tags: ["공무원", "NCS", "필기시험"] };
+assert.deepEqual(applyFilters(tagPosts, tagFilters).map((item) => item.id).sort(), ["all", "one", "two"]);
+assert.deepEqual(
+  sortPosts(applyFilters(tagPosts, tagFilters), "relevance", () => 0, () => 0, "", "all", tagFilters.tags).map((item) => item.id),
+  ["all", "two", "one"]
+);
+assert.deepEqual(
+  sortPosts(applyFilters(tagPosts, tagFilters), "latest", () => 0, () => 0, "", "all", tagFilters.tags).map((item) => item.id),
+  ["one", "two", "all"]
+);
+assert.equal(tagMatchCount(tagPosts[0], tagFilters.tags), 3);
+assert.deepEqual(applyFilters(tagPosts, { ...tagFilters, tags: ["공무원"], tab: "합격수기" }).map((item) => item.id), []);
 
 console.log("search tests passed");

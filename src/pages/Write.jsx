@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, TAG_PRESETS, VISIBILITY_OPTIONS } from "../data/constants";
+import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, VISIBILITY_OPTIONS } from "../data/constants";
+import { validNewConsentForm } from "../domain/consent";
 import { buildSummary, subtypesFor } from "../domain/post";
+import { deleteDraft, draftKey, readDraft, writeDraft } from "../lib/draftStore";
 import { displayAuthor } from "../lib/format";
 import { RichTextEditor } from "../components/RichTextEditor";
 import { resubmitSteps } from "../lib/mediaRules";
@@ -40,6 +42,17 @@ export function WritePage() {
   const partsRef = useRef(null);
   const editorApi = useRef(null);
   const [busy, setBusy] = useState(false);
+  const [draftNotice, setDraftNotice] = useState("");
+  const [draftSavedAt, setDraftSavedAt] = useState("");
+  const [storedDraft, setStoredDraft] = useState(null);
+  const [restoreFiles, setRestoreFiles] = useState([]);
+  const [editorEpoch, setEditorEpoch] = useState(0);
+  const [unsaved, setUnsaved] = useState(false);
+  const [leavePrompt, setLeavePrompt] = useState(null);
+  const allowLeave = useRef(false);
+  const editorBoot = useRef(null);
+  const userId = session?.userId || "";
+  const draftStorageKey = draftKey(userId, editId);
 
   useEffect(() => {
     if (!editId) {
@@ -47,7 +60,7 @@ export function WritePage() {
         title: "",
         experienceType: "합격수기",
         careerField: "공무원",
-        experienceSubtype: "공무원 시험",
+        experienceSubtype: "기타",
         preparationPeriod: "6개월~1년",
         content: "",
         preparationProcess: "",
@@ -56,7 +69,7 @@ export function WritePage() {
         tags: [],
         visibility: "진로 분야 중심 공개",
         consent: null,
-        aiConsent: "미동의",
+        aiConsent: null,
         privacyConsent: null,
         authorName: "",
       });
@@ -75,7 +88,7 @@ export function WritePage() {
         setForm({
           title: source.title || "",
           experienceType: source.experience_type || "합격수기",
-          careerField: source.career_field || "기타",
+          careerField: source.career_field || "",
           experienceSubtype: source.experience_subtype || "기타",
           preparationPeriod: source.preparation_period || "해당 없음",
           content: source.content || "",
@@ -136,11 +149,149 @@ export function WritePage() {
     };
   }, [editId]);
 
-  const subtypes = useMemo(() => subtypesFor(form?.experienceType), [form?.experienceType]);
+
+  useEffect(() => {
+    if (!draftStorageKey) {
+      setStoredDraft(null);
+      return undefined;
+    }
+    let cancelled = false;
+    readDraft(draftStorageKey).then((row) => {
+      if (!cancelled) setStoredDraft(row);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftStorageKey]);
+
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const onHide = (event) => {
+      if (allowLeave.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const onClick = (event) => {
+      if (allowLeave.current) return;
+      const anchor = event.target.closest?.("a[href]");
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      const next = `${url.pathname}${url.search}${url.hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (next === current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeavePrompt({ href: anchor.href });
+    };
+    window.history.pushState({ paDraftGuard: true }, "");
+    const onPop = () => {
+      if (allowLeave.current) return;
+      window.history.pushState({ paDraftGuard: true }, "");
+      setLeavePrompt({ back: true });
+    };
+    window.addEventListener("beforeunload", onHide);
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("beforeunload", onHide);
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [unsaved]);
 
   function set(k, v) {
     setForm((f) => ({ ...f, [k]: v }));
     setFormDirty(true);
+    setUnsaved(true);
+  }
+
+  function formatSavedAt(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function applyDraft(row) {
+    if (!row?.form) return;
+    editorBoot.current = null;
+    setForm(row.form);
+    setRestoreFiles(Array.isArray(row.photos) ? row.photos : []);
+    setEditorEpoch((n) => n + 1);
+    setDraftSavedAt(row.savedAt || "");
+    setUnsaved(false);
+    setFormDirty(false);
+    setDraftNotice(row.photosSaved === false ? "임시저장한 글을 불러왔습니다. 사진은 복구되지 않아 다시 첨부해야 합니다." : "임시저장한 글을 불러왔습니다.");
+  }
+
+  async function saveDraft() {
+    if (!form || busy) return;
+    if (!draftStorageKey) {
+      setDraftNotice("로그인한 계정에서만 임시저장할 수 있습니다.");
+      return;
+    }
+    setError("");
+    const files = editorApi.current?.files?.current;
+    const photos = [];
+    if (files) {
+      for (const item of files.values()) {
+        if (item?.blob) photos.push({ id: item.id, blob: item.blob, name: item.name || "photo", type: item.blob.type || "" });
+      }
+    }
+    const savedAt = new Date().toISOString();
+    const record = {
+      savedAt,
+      form: {
+        ...form,
+        ...(partsRef.current
+          ? {
+              content: partsRef.current.content,
+              preparationProcess: partsRef.current.preparationProcess,
+              difficulties: partsRef.current.difficulties,
+              adviceToJuniors: partsRef.current.adviceToJuniors,
+              contentDoc: partsRef.current.docs.contentDoc,
+              preparationDoc: partsRef.current.docs.preparationDoc,
+              difficultiesDoc: partsRef.current.docs.difficultiesDoc,
+              adviceDoc: partsRef.current.docs.adviceDoc,
+            }
+          : {}),
+      },
+      photos,
+    };
+    const result = await writeDraft(draftStorageKey, record);
+    if (!result.ok) {
+      setDraftNotice("임시저장에 실패했습니다. 작성 내용은 이 화면에 남아 있습니다.");
+      return;
+    }
+    const stored = { ...record, photos: result.photosSaved ? photos : [], photosSaved: result.photosSaved };
+    setStoredDraft(stored);
+    setDraftSavedAt(savedAt);
+    editorBoot.current = JSON.stringify(partsRef.current?.docs || null);
+    setUnsaved(false);
+    if (photos.length && !result.photosSaved) {
+      setDraftNotice("글과 서식은 임시저장했습니다. 사진은 이 브라우저에 안전하게 담을 수 없어 복구되지 않습니다. 페이지를 나가면 사진을 다시 첨부해야 합니다.");
+    } else if (photos.length) {
+      setDraftNotice("임시저장했습니다. 글, 서식, 사진을 이 브라우저에 저장했습니다.");
+    } else {
+      setDraftNotice("임시저장했습니다.");
+    }
+  }
+
+  async function clearDraft() {
+    await deleteDraft(draftStorageKey);
+    setStoredDraft(null);
+    setDraftSavedAt("");
+    setDraftNotice("임시저장을 삭제했습니다.");
+  }
+
+  function confirmLeave() {
+    const prompt = leavePrompt;
+    allowLeave.current = true;
+    setUnsaved(false);
+    setLeavePrompt(null);
+    if (prompt?.href) window.location.assign(prompt.href);
+    else window.history.go(-2);
   }
 
   async function richForm(base, version, revision, postId) {
@@ -194,19 +345,26 @@ export function WritePage() {
       setError("제목과 본문을 입력해 주세요.");
       return;
     }
+    if (!CAREER_FIELDS.includes(form.careerField)) {
+      setError("진로 분야를 선택해 주세요.");
+      return;
+    }
     if (form.visibility === "실명 공개" && !form.authorName.trim()) {
       setError("입력한 이름으로 공개하려면 작성자 이름을 입력해 주세요.");
       return;
     }
-    if (!form.privacyConsent) {
+    if (!editId) {
+      if (!validNewConsentForm(form)) {
+        setError(!form.privacyConsent ? "필수 개인정보 수집·이용 동의를 확인해 주세요." : "경험정보 공개 동의가 필요합니다.");
+        return;
+      }
+    } else if (!form.privacyConsent) {
       setError("필수 개인정보 수집·이용 동의를 확인해 주세요.");
       return;
-    }
-    if (!["동의", "미동의"].includes(form.consent)) {
+    } else if (!["동의", "미동의"].includes(form.consent)) {
       setError("공개 여부를 직접 선택해 주세요.");
       return;
-    }
-    if (!["동의", "미동의"].includes(form.aiConsent)) {
+    } else if (!["동의", "미동의"].includes(form.aiConsent)) {
       setError("AI 활용 여부를 선택해 주세요.");
       return;
     }
@@ -300,6 +458,9 @@ export function WritePage() {
             ? "저장했습니다. 공개 동의를 철회해 글을 비공개로 바꿨습니다."
             : "저장했습니다.";
       await refresh();
+      await deleteDraft(draftStorageKey);
+      allowLeave.current = true;
+      setUnsaved(false);
       if (savedStatus === "승인" && form.aiConsent === "동의" && form.consent === "동의") {
         try {
           await generateAi(editId, { force: true });
@@ -345,6 +506,9 @@ export function WritePage() {
         }
         if (synced?.cleanupPending) cleanupNote = ` 빼낸 사진 파일은 아직 남아 있습니다. ${synced.cleanupError || ""}`.trim();
       }
+      await deleteDraft(draftStorageKey);
+      allowLeave.current = true;
+      setUnsaved(false);
       navigate("/mypage", { state: { notice: `등록했습니다. 검토 상태는 마이페이지에서 확인할 수 있습니다. ${cleanupNote}`.trim() } });
     } catch (err) {
       if (Number.isInteger(Number(err?.editVersion))) setVersion(Number(err.editVersion));
@@ -399,28 +563,25 @@ export function WritePage() {
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-medium text-navy-900">
-            경험 유형
+            글 종류
             <select
               className={field}
               value={form.experienceType}
               onChange={(e) => {
                 const experienceType = e.target.value;
-                setForm((f) => ({
-                  ...f,
-                  experienceType,
-                  experienceSubtype: subtypesFor(experienceType)[0],
-                }));
+                setForm((f) => {
+                  const allowed = subtypesFor(experienceType);
+                  return {
+                    ...f,
+                    experienceType,
+                    experienceSubtype: allowed.includes(f.experienceSubtype) ? f.experienceSubtype : "기타",
+                  };
+                });
+                setFormDirty(true);
+                setUnsaved(true);
               }}
             >
               {EXPERIENCE_TYPES.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm font-medium text-navy-900">
-            경험 세부 유형
-            <select className={field} value={form.experienceSubtype} onChange={(e) => set("experienceSubtype", e.target.value)}>
-              {subtypes.map((x) => (
                 <option key={x}>{x}</option>
               ))}
             </select>
@@ -450,7 +611,8 @@ export function WritePage() {
             <p className="mt-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-6 text-sm text-slate-600">사진을 확인한 뒤 편집기를 엽니다. 기존 사진이 빠지지 않게 하기 위함입니다.</p>
           ) : (
           <RichTextEditor
-            key={editId || "new"}
+            key={`${editId || "new"}-${editorEpoch}`}
+            restoreFiles={restoreFiles}
             initialFields={{
               content: form.content,
               preparationProcess: form.preparationProcess,
@@ -472,6 +634,14 @@ export function WritePage() {
             }}
             onChange={(parts) => {
               partsRef.current = parts;
+              const boot = JSON.stringify(parts.docs || null);
+              const sameText = ["content", "preparationProcess", "difficulties", "adviceToJuniors"].every(
+                (key) => (parts[key] || "") === (form[key] || ""),
+              );
+              if (editorBoot.current == null) {
+                editorBoot.current = boot;
+                if (!sameText) setUnsaved(true);
+              } else if (boot !== editorBoot.current) setUnsaved(true);
               setForm((current) => ({
                 ...current,
                 content: parts.content,
@@ -488,26 +658,6 @@ export function WritePage() {
           />
           )}
         </div>
-        <fieldset className="text-sm">
-          <legend className="text-sm font-medium text-navy-900">태그</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {TAG_PRESETS.map((t) => (
-              <label key={t} className="inline-flex items-center gap-1 text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={form.tags.includes(t)}
-                  onChange={() =>
-                    set(
-                      "tags",
-                      form.tags.includes(t) ? form.tags.filter((x) => x !== t) : [...form.tags, t]
-                    )
-                  }
-                />
-                {t}
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <label className="block text-sm font-medium text-navy-900">
           공개 범위
           <select className={field} value={form.visibility} onChange={(e) => set("visibility", e.target.value)}>
@@ -549,7 +699,7 @@ export function WritePage() {
           </fieldset>
           <hr className="border-slate-200" />
           <fieldset aria-describedby="consent-description-1" className="min-w-0">
-            <legend className="text-sm font-bold text-navy-900">경험정보 공개 동의 (선택)</legend>
+            <legend className="text-sm font-bold text-navy-900">{editId ? "경험정보 공개 동의 (선택)" : "경험정보 공개 동의 (필수)"}</legend>
             <p id="consent-description-1" className="mt-1 text-sm leading-relaxed text-slate-600">작성한 경험정보와 사진을 관리자 승인 후 다른 이용자에게 공개하는 것에 동의합니다.</p>
             <div className="flex gap-4">
               {["동의", "미동의"].map((choice) => (
@@ -580,10 +730,44 @@ export function WritePage() {
             작성한 글의 서식과 사진이 함께 저장됩니다. 저장에 실패하더라도 이 화면에서 작성한 내용을 유지하므로 다시 시도할 수 있습니다.
           </p>
         )}
-        <button type="submit" disabled={busy || !isSupabaseConfigured() || (Boolean(editId) && !photoSaveAllowed(photoStatus))} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white disabled:opacity-50">
-          {busy ? "저장 중" : "제출하기"}
-        </button>
+        {storedDraft && !draftSavedAt ? (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-[1.6] text-slate-700">
+            <p>이 계정에 임시저장된 글이 있습니다. {storedDraft.savedAt ? `마지막 저장 ${formatSavedAt(storedDraft.savedAt)}` : ""}</p>
+            {storedDraft.photosSaved === false ? <p className="mt-1">사진은 복구되지 않습니다. 불러온 뒤 다시 첨부해야 합니다.</p> : null}
+            <div className="mt-2 flex gap-2">
+              <button type="button" className="rounded-md bg-navy-900 px-3 py-2 text-white" onClick={() => applyDraft(storedDraft)}>불러오기</button>
+              <button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-2" onClick={clearDraft}>임시저장 삭제</button>
+            </div>
+          </div>
+        ) : null}
+        {draftNotice ? <p className="text-sm leading-[1.6] text-slate-700">{draftNotice}</p> : null}
+        {draftSavedAt ? <p className="text-sm text-slate-600">마지막 임시저장 {formatSavedAt(draftSavedAt)}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={busy || !isSupabaseConfigured() || (Boolean(editId) && !photoSaveAllowed(photoStatus))} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white disabled:opacity-50">
+            {busy ? "저장 중" : "제출하기"}
+          </button>
+          <button type="button" disabled={busy || !form} onClick={saveDraft} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[15px] font-medium text-navy-900 disabled:opacity-50">
+            임시저장
+          </button>
+          {storedDraft || draftSavedAt ? (
+            <button type="button" className="rounded-lg px-4 py-2.5 text-[15px] text-slate-600 underline" onClick={clearDraft}>
+              임시저장 삭제
+            </button>
+          ) : null}
+        </div>
       </form>
+      {leavePrompt ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 px-4 py-6 sm:items-center" role="presentation">
+          <div role="dialog" aria-modal="true" aria-labelledby="leave-title" className="w-full max-w-md rounded-xl bg-white p-5 shadow-lg">
+            <h2 id="leave-title" className="text-lg font-bold text-navy-950">작성 중인 내용이 있습니다.</h2>
+            <p className="mt-2 text-sm leading-[1.65] text-slate-700">저장하지 않은 내용이 사라질 수 있습니다. 페이지를 나가시겠습니까?</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="h-11 flex-1 rounded-md bg-navy-900 text-[15px] text-white" onClick={() => setLeavePrompt(null)}>계속 작성하기</button>
+              <button type="button" className="h-11 flex-1 rounded-md border border-slate-300 text-[15px] text-navy-900" onClick={confirmLeave}>나가기</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

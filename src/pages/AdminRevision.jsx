@@ -8,7 +8,7 @@ import { useApp } from "../store";
 const LABELS = {
   title: "제목",
   content: "본문",
-  experienceType: "경험 유형",
+  experienceType: "글 종류",
   careerField: "진로 분야",
   consent: "공개 동의",
   visibility: "공개 범위",

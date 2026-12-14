@@ -7,7 +7,7 @@ import { commentCounts } from "./commentRepo";
 import { mediaCounts } from "./postMedia";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
 import { readJson, writeJson } from "./storage";
-import { AI_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION } from "../domain/consent";
+import { AI_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION, validNewConsentForm } from "../domain/consent";
 
 const listeners = new Set();
 
@@ -136,6 +136,9 @@ export async function loadStore({ admin = false } = {}) {
 export async function submitExperience(form) {
   const supabase = getSupabase();
   if (!supabase) throw new Error(supabaseConfigError());
+  if (!validNewConsentForm(form)) {
+    throw new Error("개인정보 수집·이용 동의와 경험정보 공개 동의가 필요합니다.");
+  }
   const { data, error } = await supabase.rpc("submit_experience_with_consent", {
     p_payload: {
       title: form.title,

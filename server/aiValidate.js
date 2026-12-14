@@ -1,4 +1,6 @@
 const TAG_MAX = 20;
+const TAG_LIMIT = 5;
+const GENERIC_TAGS = new Set(["시험", "준비", "공부", "후기", "경험", "합격", "학교생활", "기타", "준비기간", "준비 기간", "공부방법", "공부 방법"]);
 const TAG_ALIASES = {
   공무원시험: "공무원",
   국가직: "공무원",
@@ -18,6 +20,7 @@ export function normalizeTag(tag) {
     .trim();
   if (!t) return "";
   t = TAG_ALIASES[t] || t;
+  if (GENERIC_TAGS.has(t)) return "";
   return t.slice(0, TAG_MAX);
 }
 
@@ -32,7 +35,7 @@ export function uniqueTags(tags) {
     seen.add(key);
     out.push(t);
   }
-  return out.slice(0, 7);
+  return out.slice(0, TAG_LIMIT);
 }
 
 export function validateAiPayload(raw) {
@@ -48,6 +51,5 @@ export function validateAiPayload(raw) {
   const summary = Array.isArray(data.summary) ? data.summary.map((s) => String(s || "").trim()).filter(Boolean) : [];
   if (summary.length !== 3) throw new Error("요약은 정확히 3문장이어야 합니다.");
   const tags = uniqueTags(data.tags);
-  if (tags.length < 3) throw new Error("태그는 3개 이상이어야 합니다.");
   return { summary: summary.map((s) => s.slice(0, 180)), tags };
 }

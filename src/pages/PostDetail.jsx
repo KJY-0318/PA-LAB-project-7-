@@ -11,6 +11,7 @@ import { EngagementBar } from "../components/EngagementBar";
 import { TagList } from "../components/TagList";
 import { REPORT_TYPES } from "../data/constants";
 import { isPublicPost, relatedPosts } from "../domain/post";
+import { searchableAiTags } from "../domain/search";
 import { beginPageViewAttempt } from "../domain/pageView";
 import { galleryWithoutPlacedPhotos, sectionVisible, storedSection } from "../domain/sectionBody";
 import { displayAuthor, formatDate } from "../lib/format";
@@ -97,8 +98,9 @@ export function PostDetailPage() {
       <header className="border-b border-slate-200 pb-6">
         <div className="flex flex-wrap gap-2">
           <span className="rounded bg-navy-900 px-2 py-0.5 text-[13px] font-medium text-white">{post.experienceType}</span>
-          <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.experienceSubtype}</span>
-          <span className="rounded bg-slate-100 px-2 py-0.5 text-[13px] text-slate-700">{post.careerField}</span>
+          {post.careerField ? (
+            <span className="rounded bg-blue-50 px-2 py-0.5 text-[13px] font-medium text-accent-600">{post.careerField}</span>
+          ) : null}
         </div>
         <h1 className="mt-4 text-[1.75rem] font-bold leading-snug text-navy-950 sm:text-[2rem]">{post.title}</h1>
         <FeedbackLink className="mt-2" />
@@ -129,9 +131,9 @@ export function PostDetailPage() {
         </ContentSection>
       ) : null}
 
-      {post.tags?.length ? (
+      {searchableAiTags(post).length ? (
         <ContentSection title="태그" tone="muted">
-          <TagList tags={post.tags} />
+          <TagList tags={searchableAiTags(post)} />
         </ContentSection>
       ) : null}
 
@@ -164,8 +166,8 @@ export function PostDetailPage() {
 
       <ContentSection title="경험 정보" tone="muted">
         <dl className="grid gap-2 text-sm leading-[1.65] text-slate-600 sm:grid-cols-2">
-          <div>경험 세부 유형: {post.experienceSubtype}</div>
-          <div>진로 분야: {post.careerField}</div>
+          <div>글 종류: {post.experienceType}</div>
+          {post.careerField ? <div>진로 분야: {post.careerField}</div> : null}
           <div>준비기간: {post.preparationPeriod}</div>
         </dl>
       </ContentSection>

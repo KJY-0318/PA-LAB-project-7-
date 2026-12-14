@@ -25,6 +25,30 @@ export const CAMPUS_SUBTYPES = [
 
 export const ALL_SUBTYPES = [...new Set([...PASS_SUBTYPES, ...CAMPUS_SUBTYPES])];
 
+/** Display help only. Stored subtype values stay unchanged. */
+export const SUBTYPE_HELP = {
+  "공무원 시험": "공무원 시험 준비 및 합격 경험",
+  "공기업 취업": "공기업 채용 준비 및 합격 경험",
+  "사기업 취업": "일반 기업 채용 준비 및 합격 경험",
+  "전문직 시험": "회계사, 세무사, 노무사, 변호사 등 전문 자격시험",
+  "자격증 취득": "컴퓨터활용능력, 재경관리사 등 일반 자격 취득",
+  "대학원 진학": "대학원 입학 준비 및 합격 경험",
+  공모전: "교내외 공모전 및 경진대회 참여",
+  인턴십: "직무 경험과 취업을 목적으로 한 기관·기업 근무 경험",
+  현장실습: "학교 교육과정 및 학점과 연계된 실습 경험",
+  교환학생: "해외 대학 교환학생 및 해외 수학 경험",
+  대외활동: "서포터즈, 홍보대사, 봉사활동 등 외부 활동",
+  "동아리 및 학회": "교내 동아리와 학술 활동",
+  "교내 프로그램": "학교에서 운영하는 비교과 및 교육 프로그램",
+};
+
+export function subtypeHelp(type, subtype) {
+  if (subtype === "기타") {
+    return type === "학교생활경험" ? "위 항목에 해당하지 않는 학교생활 경험" : "위 항목에 해당하지 않는 합격 경험";
+  }
+  return SUBTYPE_HELP[subtype] || "";
+}
+
 export const PERIODS = ["3개월 미만", "3~6개월", "6개월~1년", "1~2년", "2년 이상", "해당 없음"];
 
 export const YEARS = ["2026", "2025"];
