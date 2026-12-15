@@ -21,21 +21,23 @@ const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py
 function ConsentItem({ index, title, required = false, detail, children }) {
   const [open, setOpen] = useState(false);
   return (
-    <fieldset className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <legend className="px-0.5 text-sm font-semibold leading-snug text-navy-900">
-          {index} {title}
-        </legend>
-        <span className={`text-xs font-medium ${required ? "text-[#0D2B55]" : "text-slate-500"}`}>{required ? "필수" : "선택"}</span>
+    <fieldset className="min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1 sm:px-3 sm:py-1.5">
+      <div className="flex flex-col items-start gap-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
+        <div className="flex w-full min-w-0 flex-nowrap items-center gap-x-1 sm:contents">
+          <legend className="min-w-0 shrink whitespace-nowrap px-0.5 text-[clamp(10.5px,2.7vw,14px)] font-semibold leading-none tracking-tight text-navy-900 sm:shrink-0 sm:text-sm sm:leading-snug sm:tracking-normal">
+            {index} {title}
+          </legend>
+          <span className={`shrink-0 text-[11px] font-medium leading-none sm:text-xs ${required ? "text-[#0D2B55]" : "text-slate-500"}`}>{required ? "필수" : "선택"}</span>
+          <div className="ml-auto flex shrink-0 flex-nowrap gap-x-1.5 sm:order-3 sm:gap-x-3">{children}</div>
+        </div>
         <button
           type="button"
-          className="inline-flex min-h-8 items-center text-xs font-medium text-[#0D2B55] underline"
+          className="inline-flex min-h-8 items-center self-start text-xs font-medium leading-none text-[#0D2B55] underline sm:order-2"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
           자세히 보기 {open ? "▲" : "▼"}
         </button>
-        <div className="ml-auto flex flex-wrap gap-x-3 gap-y-0.5">{children}</div>
       </div>
       {open ? (
         <div className="mt-1 space-y-1 break-words pb-1 text-xs leading-relaxed text-slate-700">
@@ -737,7 +739,7 @@ export function WritePage() {
             ]}
           >
             {[true, false].map((accepted) => (
-              <label key={String(accepted)} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700">
+              <label key={String(accepted)} className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap text-[12px] text-slate-700 sm:gap-1.5 sm:text-sm">
                 <input type="radio" name="privacyConsent" checked={form.privacyConsent === accepted} onChange={() => set("privacyConsent", accepted)} />
                 {accepted ? "동의" : "미동의"}
               </label>
@@ -757,7 +759,7 @@ export function WritePage() {
             ]}
           >
             {["동의", "미동의"].map((choice) => (
-              <label key={choice} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700">
+              <label key={choice} className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap text-[12px] text-slate-700 sm:gap-1.5 sm:text-sm">
                 <input type="radio" name="consent" checked={form.consent === choice} onChange={() => set("consent", choice)} /> {choice}
               </label>
             ))}
@@ -773,7 +775,7 @@ export function WritePage() {
             ]}
           >
             {["동의", "미동의"].map((choice) => (
-              <label key={choice} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700">
+              <label key={choice} className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap text-[12px] text-slate-700 sm:gap-1.5 sm:text-sm">
                 <input type="radio" name="aiConsent" checked={form.aiConsent === choice} onChange={() => set("aiConsent", choice)} /> {choice}
               </label>
             ))}
@@ -789,7 +791,7 @@ export function WritePage() {
             ]}
           >
             {["동의", "미동의"].map((choice) => (
-              <label key={choice} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700">
+              <label key={choice} className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap text-[12px] text-slate-700 sm:gap-1.5 sm:text-sm">
                 <input type="radio" name="authorConsent" checked={form.authorConsent === choice} onChange={() => set("authorConsent", choice)} /> {choice}
               </label>
             ))}

@@ -691,7 +691,7 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
   return (
     <PhotoFilesContext.Provider value={photoValue}>
     <div className="mt-1.5 rounded-md border border-slate-300 bg-white">
-      <div data-editor-menu className="sticky top-0 z-20 flex max-h-28 flex-wrap items-center gap-0.5 overflow-visible border-b border-slate-200 bg-white/95 px-1.5 py-1">
+      <div data-editor-menu className="sticky top-0 z-20 flex max-h-none flex-wrap items-center gap-0.5 overflow-visible border-b border-slate-200 bg-white/95 px-1.5 py-1 sm:max-h-28">
         <IconButton label="실행 취소" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}>
           <Glyph><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 110 12h-3" /></Glyph>
         </IconButton>
@@ -735,17 +735,17 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
             <MenuItem onClick={clearFormat}>서식 지우기</MenuItem>
           </MenuButton>
         </div>
-        <div className="ml-auto flex items-center gap-1">
-          <button type="button" title="사진 추가" aria-label="사진 추가" disabled={photoLocked} onMouseDown={(event) => { keepSelection(event); const current = liveEditor(); if (current) cursorRef.current = current.state.selection.from; }} onClick={() => fileInput.current?.click()} className="inline-flex min-h-12 items-center gap-1.5 rounded-lg bg-navy-900 px-3 text-[15px] font-medium text-white disabled:opacity-40">
+        <div className="grid w-full basis-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:basis-auto sm:gap-1">
+          <button type="button" title="사진 추가" aria-label="사진 추가" disabled={photoLocked} onMouseDown={(event) => { keepSelection(event); const current = liveEditor(); if (current) cursorRef.current = current.state.selection.from; }} onClick={() => fileInput.current?.click()} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-navy-900 px-3 text-[15px] font-medium text-white disabled:opacity-40 sm:min-h-12 sm:justify-start">
             <Glyph><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.4" /><path d="M8 16l3-3 2 2 3-4 2 5" /></Glyph>
             사진 추가
           </button>
           {onSaveDraft ? (
-            <button type="button" title="임시저장" aria-label="임시저장" onMouseDown={keepSelection} onClick={onSaveDraft} className="inline-flex min-h-12 items-center rounded-lg border border-[#0D2B55] bg-white px-3 text-[15px] font-medium text-[#0D2B55]">
+            <button type="button" title="임시저장" aria-label="임시저장" onMouseDown={keepSelection} onClick={onSaveDraft} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#0D2B55] bg-white px-3 text-[15px] font-medium text-[#0D2B55] sm:min-h-12 sm:justify-start">
               임시저장
             </button>
           ) : null}
-          <button type="button" title="미리보기" aria-label="미리보기" onMouseDown={keepSelection} onClick={() => { setMenu(""); setPreviewOpen(true); }} className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm text-navy-900 hover:bg-slate-100">
+          <button type="button" title="미리보기" aria-label="미리보기" onMouseDown={keepSelection} onClick={() => { setMenu(""); setPreviewOpen(true); }} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-slate-300 px-3 text-[15px] font-medium text-navy-900 hover:bg-slate-100 sm:min-h-11 sm:justify-start sm:rounded-md sm:border-0 sm:px-2 sm:text-sm">
             <Glyph><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></Glyph>
             미리보기
           </button>
