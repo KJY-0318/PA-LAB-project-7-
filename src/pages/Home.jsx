@@ -39,7 +39,6 @@ function paramsFromFilters(filters, sort, sortChosen) {
 export function HomePage() {
   const { store, likesOf, viewsOf } = useApp();
   const [params, setParams] = useSearchParams();
-  const [heroReady, setHeroReady] = useState(true);
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const [tagsOverflow, setTagsOverflow] = useState(false);
   const [visibleTagSlots, setVisibleTagSlots] = useState(POPULAR_TAG_DISPLAY_CAP);
@@ -138,23 +137,27 @@ export function HomePage() {
 
   return (
     <>
-      <section className="relative overflow-hidden bg-navy-900 text-white sm:min-h-[38rem]">
-        {heroReady ? (
-          <img
-            src="/images/law-college-hero.png"
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover object-[center_30%] sm:object-[center_40%]"
-            onError={() => setHeroReady(false)}
-          />
-        ) : null}
-        <div className="absolute inset-0 bg-gradient-to-b from-navy-950/50 via-navy-900/40 to-navy-950/75" aria-hidden="true" />
-        <div className="relative mx-auto flex max-w-6xl flex-col justify-end px-4 py-4 text-left sm:min-h-[38rem] sm:py-10">
-          <p className="text-[13px] tracking-wide text-white/90">가천대학교 행정학과</p>
-          <h1 className="mt-2 max-w-3xl text-[1.7rem] font-bold leading-snug text-white sm:text-[2.25rem]">행정학과 경험정보 통합 플랫폼</h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-white sm:text-[17px]">
-            선배들의 경험과 정보를 통해 나에게 필요한 진로와 학교생활의 길을 찾아보세요.
+      <section className="home-hero relative overflow-hidden text-white">
+        <div className="relative mx-auto box-border max-w-[1400px] px-4 py-8 text-left md:px-6 sm:py-10 lg:px-12">
+          <p className="hero-copy inline-flex rounded-full border border-white/45 bg-[#3d7fe8]/35 px-4 py-1.5 text-[13px] font-medium tracking-wide sm:text-sm">
+            가천대학교 행정학과 경험정보 통합 플랫폼
           </p>
-          <form className="mt-4 rounded-xl border border-white/50 bg-white/85 p-3 text-slate-800 shadow-sm sm:mt-6 sm:p-5" onSubmit={commitSearch}>
+          <h1 className="mt-4 max-w-full text-left text-[1.75rem] font-bold leading-tight sm:text-[2.15rem] xl:whitespace-nowrap xl:text-[2.45rem]">
+            경험을 잇고, 사람을 잇고,{" "}
+            <span className="relative inline-block whitespace-nowrap">
+              기회를 잇는다.
+              <svg className="absolute -bottom-1 left-0 h-3 w-full" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M2 9 C 36 3, 70 13, 110 7 S 170 2, 218 8" fill="none" stroke="#559CFF" strokeWidth="3.5" strokeLinecap="round" />
+              </svg>
+            </span>
+          </h1>
+          <div className="hero-copy">
+            <p className="mt-3 text-left text-[17px] font-medium leading-snug sm:text-lg">선배의 경험이 후배의 길이 되는 곳, 잇고.</p>
+            <p className="mt-0.5 text-left text-[15px] font-normal leading-snug text-white/95 sm:text-[16px]">
+              합격수기부터 학교생활 경험까지, 나에게 필요한 정보를 찾고 나만의 경험을 공유해 보세요.
+            </p>
+          </div>
+          <form className="mt-5 rounded-2xl border border-white/80 bg-white/[0.88] p-3.5 text-[#183153] sm:p-4" onSubmit={commitSearch}>
             <label className="sr-only" htmlFor="experience-search">
               경험정보 검색
             </label>
@@ -168,7 +171,7 @@ export function HomePage() {
                   id="experience-search"
                   value={draft.query}
                   onChange={(e) => updateDraft({ query: e.target.value })}
-                  className="h-full w-full border-0 bg-transparent pl-10 pr-2 text-base text-slate-900 outline-none"
+                  className="h-full w-full border-0 bg-transparent pl-10 pr-2 text-base text-[#183153] outline-none"
                   placeholder="검색어를 입력하세요"
                 />
               </div>
@@ -179,7 +182,7 @@ export function HomePage() {
                   aria-label="검색 범위"
                   value={draft.scope}
                   onChange={(e) => updateDraft({ scope: e.target.value })}
-                  className="h-full appearance-none bg-transparent pl-2 pr-7 text-[13px] font-medium text-navy-900 outline-none sm:pl-3 sm:text-[15px]"
+                  className="h-full appearance-none bg-transparent pl-2 pr-7 text-[13px] font-medium text-[#183153] outline-none sm:pl-3 sm:text-[15px]"
                 >
                   <option value="all">제목+본문</option>
                   <option value="body">본문만</option>
@@ -190,16 +193,14 @@ export function HomePage() {
                 </svg>
               </label>
             </div>
-            <p className="mt-3 hidden text-sm leading-[1.6] text-slate-600 sm:block">
-              제목과 본문(경험 내용, 준비 과정, 어려웠던 점, 후배에게 전하는 말)에서 찾습니다. 영문 대소문자와 앞뒤 공백은 구분하지 않습니다.
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2 sm:mt-4">
+            <div className="my-3 border-t border-[#d5dee8]" />
+            <div className="flex flex-wrap gap-2">
               {["전체", ...EXPERIENCE_TYPES].map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => updateDraft({ tab: t })}
-                  className={`rounded-full px-3 py-1.5 text-[15px] ${draft.tab === t ? "bg-navy-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}
+                  className={`rounded-full px-3 py-1.5 text-[15px] ${draft.tab === t ? "bg-[#0D2B55] text-white" : "bg-white text-[#183153] ring-1 ring-[#d5dee8]"}`}
                 >
                   {t}
                 </button>
@@ -207,9 +208,9 @@ export function HomePage() {
             </div>
             {tagPool.length ? (
             <div className="mt-2 sm:mt-4">
-              <p className="flex flex-wrap items-baseline gap-x-2 text-[14px] font-medium text-slate-600">
+              <p className="flex flex-wrap items-baseline gap-x-2 text-[14px] font-semibold text-[#183153]">
                 많이 등록된 태그
-                <span className="text-[12px] font-normal text-slate-400">최대 2개 선택</span>
+                <span className="text-[12px] font-normal text-[#475569]">최대 2개 선택</span>
               </p>
               <div ref={tagLineRef} className="relative mt-1.5">
                 <div ref={tagMeasureRef} className="pointer-events-none invisible absolute flex gap-2" aria-hidden="true">
@@ -232,7 +233,7 @@ export function HomePage() {
                           type="button"
                           aria-pressed={selected}
                           onClick={() => toggleTag(t)}
-                          className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] ${selected ? "bg-accent-500 text-white ring-2 ring-navy-900" : "bg-slate-100 text-slate-700"}`}
+                          className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] ${selected ? "bg-[#0D2B55] text-white" : "bg-white text-[#183153] ring-1 ring-[#d5dee8]"}`}
                         >
                           #{t}
                         </button>
@@ -252,23 +253,23 @@ export function HomePage() {
               </div>
             </div>
             ) : null}
-            <div className="mt-2 flex gap-2 sm:mt-4">
+            <div className="mt-3 flex gap-2.5">
               <button
                 type="button"
                 disabled={!dirty}
                 onClick={resetAll}
-                className="h-11 flex-1 rounded-md border border-slate-300 bg-white text-[15px] text-navy-900 disabled:opacity-40"
+                className="h-14 w-[38%] rounded-xl border border-[#c5d2e0] bg-white text-[15px] text-[#183153] enabled:hover:bg-slate-50 disabled:border-[#e2e8f0] disabled:bg-[#f1f5f9] disabled:text-[#94a3b8]"
               >
                 초기화
               </button>
-              <button type="submit" className="h-11 flex-[1.6] rounded-md bg-navy-900 text-base font-semibold text-white">
+              <button type="submit" className="h-14 w-[62%] rounded-xl bg-[#0D2B55] text-[15px] font-semibold text-white">
                 검색하기
               </button>
             </div>
           </form>
         </div>
       </section>
-      <section id="experience-results" className="mx-auto max-w-6xl scroll-mt-4 space-y-5 border-t border-slate-200 px-4 py-6">
+      <section id="experience-results" className="mx-auto box-border max-w-[1400px] scroll-mt-4 space-y-5 border-t border-slate-200 px-4 py-6 md:px-6 lg:px-12">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
