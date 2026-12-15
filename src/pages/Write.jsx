@@ -18,30 +18,32 @@ import { useApp } from "../store";
 
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
 
-function ConsentItem({ title, required = false, summary, detail, children }) {
+function ConsentItem({ index, title, required = false, detail, children }) {
   const [open, setOpen] = useState(false);
   return (
-    <fieldset className="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3">
-      <legend className="px-1 text-sm font-bold text-navy-900">
-        {title} <span className={required ? "text-[#0D2B55]" : "font-medium text-slate-500"}>({required ? "필수" : "선택"})</span>
-      </legend>
-      <p className="mt-1 text-sm leading-relaxed text-slate-600">{summary}</p>
-      <button
-        type="button"
-        className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[#0D2B55] underline"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        자세히 보기 {open ? "▲" : "▼"}
-      </button>
+    <fieldset className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <legend className="px-0.5 text-sm font-semibold leading-snug text-navy-900">
+          {index} {title}
+        </legend>
+        <span className={`text-xs font-medium ${required ? "text-[#0D2B55]" : "text-slate-500"}`}>{required ? "필수" : "선택"}</span>
+        <button
+          type="button"
+          className="inline-flex min-h-8 items-center text-xs font-medium text-[#0D2B55] underline"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          자세히 보기 {open ? "▲" : "▼"}
+        </button>
+        <div className="ml-auto flex flex-wrap gap-x-3 gap-y-0.5">{children}</div>
+      </div>
       {open ? (
-        <div className="mt-1 space-y-2 break-words text-sm leading-relaxed text-slate-700">
+        <div className="mt-1 space-y-1 break-words pb-1 text-xs leading-relaxed text-slate-700">
           {detail.map((line) => (
             <p key={line}>{line}</p>
           ))}
         </div>
       ) : null}
-      <div className="mt-1 flex flex-wrap gap-4">{children}</div>
     </fieldset>
   );
 }
@@ -662,6 +664,7 @@ export function WritePage() {
             photoStatus={photoStatus}
             photoReason={photoReason}
             photoLocked={!photoSaveAllowed(photoStatus)}
+            onSaveDraft={saveDraft}
             onRetryPhotos={() => {
               setPhotoStatus("loading");
               photoReload.current?.();
@@ -721,11 +724,11 @@ export function WritePage() {
             placeholder={form.visibility === "실명 공개" ? "예: 홍길동(행정학과)" : "비공개 시 입력하지 않아도 됩니다"}
           />
         </label>
-        <div className="space-y-3 py-1">
+        <div className="space-y-1.5">
           <ConsentItem
+            index="①"
             title="개인정보 수집·이용 동의"
             required
-            summary="서비스 이용을 위한 개인정보 수집 및 이용에 관한 동의입니다."
             detail={[
               "잇고(ITGO)는 회원 계정 관리, 작성자 확인, 경험정보 등록 및 게시물 관리, 서비스 이용 관련 안내와 문의 응대를 위해 개인정보를 수집·이용합니다.",
               "수집 항목: 계정 식별정보, 이메일 주소, 닉네임, 게시물 작성 및 수정 이력 등 실제 서비스 운영에 필요한 정보",
@@ -734,16 +737,16 @@ export function WritePage() {
             ]}
           >
             {[true, false].map((accepted) => (
-              <label key={String(accepted)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+              <label key={String(accepted)} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700">
                 <input type="radio" name="privacyConsent" checked={form.privacyConsent === accepted} onChange={() => set("privacyConsent", accepted)} />
                 {accepted ? "동의" : "미동의"}
               </label>
             ))}
           </ConsentItem>
           <ConsentItem
+            index="②"
             title="경험정보 게시·공개 및 이용 동의"
             required={!editId}
-            summary="작성한 경험정보를 관리자 검토 후 다른 이용자에게 공개하는 것에 관한 동의입니다."
             detail={[
               "작성자가 등록한 경험정보, 사진 및 첨부파일을 관리자 검토·승인 후 잇고 서비스 내 다른 이용자에게 공개하는 것에 동의합니다.",
               "공개 항목: 경험정보 제목, 본문, 사진, 첨부파일 및 게시물에 포함된 정보",
@@ -754,14 +757,14 @@ export function WritePage() {
             ]}
           >
             {["동의", "미동의"].map((choice) => (
-              <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+              <label key={choice} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700">
                 <input type="radio" name="consent" checked={form.consent === choice} onChange={() => set("consent", choice)} /> {choice}
               </label>
             ))}
           </ConsentItem>
           <ConsentItem
+            index="③"
             title="AI 활용 및 처리 동의"
-            summary="AI를 활용한 경험정보 요약 및 검색용 태그 생성에 관한 동의입니다."
             detail={[
               "작성한 경험정보의 요약문 및 검색용 태그 생성을 위해 게시물 내용을 AI 서비스로 처리하는 것에 동의합니다.",
               "활용 목적: 경험정보 자동 요약, 검색용 태그 생성 및 정보 탐색 편의 제공",
@@ -770,14 +773,14 @@ export function WritePage() {
             ]}
           >
             {["동의", "미동의"].map((choice) => (
-              <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+              <label key={choice} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700">
                 <input type="radio" name="aiConsent" checked={form.aiConsent === choice} onChange={() => set("aiConsent", choice)} /> {choice}
               </label>
             ))}
           </ConsentItem>
           <ConsentItem
+            index="④"
             title="작성자 정보 공개 동의"
-            summary="게시물과 함께 작성자의 프로필 정보를 공개하는 것에 관한 동의입니다."
             detail={[
               "경험정보의 출처 확인과 이용자의 정보 탐색을 돕기 위해 작성자 프로필 정보를 게시물과 함께 공개하는 것에 동의합니다.",
               "공개 항목: 닉네임, 소속 대학, 전공, 학년 등 이용자가 공개를 선택한 정보",
@@ -786,7 +789,7 @@ export function WritePage() {
             ]}
           >
             {["동의", "미동의"].map((choice) => (
-              <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+              <label key={choice} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700">
                 <input type="radio" name="authorConsent" checked={form.authorConsent === choice} onChange={() => set("authorConsent", choice)} /> {choice}
               </label>
             ))}
@@ -815,9 +818,6 @@ export function WritePage() {
         <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={busy || !isSupabaseConfigured() || (Boolean(editId) && !photoSaveAllowed(photoStatus))} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white disabled:opacity-50">
             {busy ? "저장 중" : "제출하기"}
-          </button>
-          <button type="button" disabled={busy || !form} onClick={saveDraft} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[15px] font-medium text-navy-900 disabled:opacity-50">
-            임시저장
           </button>
           {storedDraft || draftSavedAt ? (
             <button type="button" className="rounded-lg px-4 py-2.5 text-[15px] text-slate-600 underline" onClick={clearDraft}>

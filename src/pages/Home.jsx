@@ -160,7 +160,7 @@ export function HomePage() {
             <span className="relative inline-block whitespace-nowrap">
               기회를 잇는다.
               <svg className="absolute -bottom-1 left-0 h-3 w-full" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M2 9 C 36 3, 70 13, 110 7 S 170 2, 218 8" fill="none" stroke="#559CFF" strokeWidth="3.5" strokeLinecap="round" />
+                <path d="M2 9 C 36 3, 70 13, 110 7 S 170 2, 218 8" fill="none" stroke="#E8F4FF" strokeWidth="4.5" strokeLinecap="round" />
               </svg>
             </span>
           </h1>

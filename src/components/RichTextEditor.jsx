@@ -465,7 +465,7 @@ function placedMediaIds(doc) {
   return ids;
 }
 
-export function RichTextEditor({ initialFields, initialDocs, existingPhotos = [], restoreFiles = [], onChange, onReady, takenSlots = 0, photoStatus = "ready", photoReason = "", photoLocked = false, onRetryPhotos }) {
+export function RichTextEditor({ initialFields, initialDocs, existingPhotos = [], restoreFiles = [], onChange, onReady, takenSlots = 0, photoStatus = "ready", photoReason = "", photoLocked = false, onRetryPhotos, onSaveDraft }) {
   const filesRef = useRef(new Map());
   const restoreFilesRef = useRef(restoreFiles);
   restoreFilesRef.current = restoreFiles;
@@ -740,6 +740,11 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
             <Glyph><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.4" /><path d="M8 16l3-3 2 2 3-4 2 5" /></Glyph>
             사진 추가
           </button>
+          {onSaveDraft ? (
+            <button type="button" title="임시저장" aria-label="임시저장" onMouseDown={keepSelection} onClick={onSaveDraft} className="inline-flex min-h-12 items-center rounded-lg border border-[#0D2B55] bg-white px-3 text-[15px] font-medium text-[#0D2B55]">
+              임시저장
+            </button>
+          ) : null}
           <button type="button" title="미리보기" aria-label="미리보기" onMouseDown={keepSelection} onClick={() => { setMenu(""); setPreviewOpen(true); }} className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm text-navy-900 hover:bg-slate-100">
             <Glyph><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></Glyph>
             미리보기
