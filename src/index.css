@@ -41,6 +41,13 @@ body {
   color: #1e293b;
   font-family: var(--font-sans);
   line-height: 1.6;
+  overflow-x: hidden;
+}
+
+.home-hero h1,
+.home-hero .hero-copy,
+.home-hero .hero-copy p {
+  color: #ffffff;
 }
 
 h1,

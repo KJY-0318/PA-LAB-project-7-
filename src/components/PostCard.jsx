@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { postExcerpt } from "../domain/post";
 import { searchableAiTags } from "../domain/search";
-import { displayAuthor, formatDate } from "../lib/format";
+import { formatDate, publicDisplayAuthor } from "../lib/format";
 import { useApp } from "../store";
 import { EngagementBar } from "./EngagementBar";
 import { TagList } from "./TagList";
@@ -34,7 +34,7 @@ export function PostCard({ post }) {
         <dl className="mt-auto grid grid-cols-2 gap-x-3 gap-y-1.5 pt-5 text-[13px] leading-snug text-slate-600 sm:text-sm">
           <div>
             <dt className="inline">작성자 </dt>
-            <dd className="inline font-medium text-slate-800">{displayAuthor(post)}</dd>
+            <dd className="inline font-medium text-slate-800">{publicDisplayAuthor(post)}</dd>
           </div>
           <div>
             <dt className="inline">작성일 </dt>

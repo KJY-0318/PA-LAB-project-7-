@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, VISIBILITY_OPTIONS } from "../data/constants";
-import { validNewConsentForm } from "../domain/consent";
+import { authorPublicFields, validNewConsentForm } from "../domain/consent";
 import { buildSummary, subtypesFor } from "../domain/post";
 import { deleteDraft, draftKey, readDraft, writeDraft } from "../lib/draftStore";
-import { displayAuthor } from "../lib/format";
+import { publicDisplayAuthor } from "../lib/format";
 import { RichTextEditor } from "../components/RichTextEditor";
 import { resubmitSteps } from "../lib/mediaRules";
 import { listPostMedia, mediaRevisionId, removePaths, syncPostPhotos, uploadEditorFiles, watchPostMedia } from "../lib/postMedia";
@@ -17,6 +17,34 @@ import { isSupabaseConfigured } from "../lib/supabaseClient";
 import { useApp } from "../store";
 
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
+
+function ConsentItem({ title, required = false, summary, detail, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <fieldset className="min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <legend className="px-1 text-sm font-bold text-navy-900">
+        {title} <span className={required ? "text-[#0D2B55]" : "font-medium text-slate-500"}>({required ? "필수" : "선택"})</span>
+      </legend>
+      <p className="mt-1 text-sm leading-relaxed text-slate-600">{summary}</p>
+      <button
+        type="button"
+        className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-[#0D2B55] underline"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        자세히 보기 {open ? "▲" : "▼"}
+      </button>
+      {open ? (
+        <div className="mt-1 space-y-2 break-words text-sm leading-relaxed text-slate-700">
+          {detail.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ) : null}
+      <div className="mt-1 flex flex-wrap gap-4">{children}</div>
+    </fieldset>
+  );
+}
 
 export function WritePage() {
   const { id: editId } = useParams();
@@ -70,6 +98,7 @@ export function WritePage() {
         visibility: "진로 분야 중심 공개",
         consent: null,
         aiConsent: null,
+        authorConsent: null,
         privacyConsent: null,
         authorName: "",
       });
@@ -105,6 +134,7 @@ export function WritePage() {
           visibility: source.visibility || "진로 분야 중심 공개",
           consent: source.consent === "동의" ? "동의" : "미동의",
           aiConsent: source.ai_consent === "동의" ? "동의" : "미동의",
+          authorConsent: source.author_profile_consent === "동의" || source.author_profile_consent === "미동의" ? source.author_profile_consent : null,
           privacyConsent: null,
           authorName: source.author_name && source.author_name !== "익명" ? source.author_name : "",
         });
@@ -349,7 +379,7 @@ export function WritePage() {
       setError("진로 분야를 선택해 주세요.");
       return;
     }
-    if (form.visibility === "실명 공개" && !form.authorName.trim()) {
+    if (form.authorConsent !== "미동의" && form.visibility === "실명 공개" && !form.authorName.trim()) {
       setError("입력한 이름으로 공개하려면 작성자 이름을 입력해 주세요.");
       return;
     }
@@ -366,6 +396,13 @@ export function WritePage() {
       return;
     } else if (!["동의", "미동의"].includes(form.aiConsent)) {
       setError("AI 활용 여부를 선택해 주세요.");
+      return;
+    } else if (!["동의", "미동의"].includes(form.authorConsent)) {
+      setError("작성자 정보 공개 여부를 선택해 주세요.");
+      return;
+    }
+    if (!editId && !["동의", "미동의"].includes(form.authorConsent)) {
+      setError("작성자 정보 공개 여부를 선택해 주세요.");
       return;
     }
     if (editId && !photoSaveAllowed(photoStatus)) {
@@ -670,7 +707,7 @@ export function WritePage() {
         </label>
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
           <p className="text-sm font-medium text-navy-900">공개 화면 미리보기</p>
-          <p className="mt-1 text-base text-slate-800">작성자: {displayAuthor(form) || "(이름을 입력하면 여기에 표시됩니다)"}</p>
+          <p className="mt-1 text-base text-slate-800">작성자: {publicDisplayAuthor({ ...form, ...authorPublicFields(form), authorProfileConsent: form.authorConsent }) || "(이름을 입력하면 여기에 표시됩니다)"}</p>
         </div>
         {form.visibility === "실명 공개" ? (
           <p className="text-sm leading-[1.6] text-orange-800">입력한 이름이 메인 페이지와 게시글에 그대로 공개됩니다.</p>
@@ -684,43 +721,76 @@ export function WritePage() {
             placeholder={form.visibility === "실명 공개" ? "예: 홍길동(행정학과)" : "비공개 시 입력하지 않아도 됩니다"}
           />
         </label>
-        <div className="space-y-4 py-1">
-          <fieldset aria-describedby="consent-description-0" className="min-w-0">
-            <legend className="text-sm font-bold text-navy-900">개인정보 수집 및 이용 동의 (필수)</legend>
-            <p id="consent-description-0" className="mt-1 text-sm leading-relaxed text-slate-600">계정 및 작성자 정보를 서비스 운영과 게시물 관리에 이용하는 것에 동의합니다.</p>
-            <div className="flex gap-4">
-              {[true, false].map((accepted) => (
-                <label key={String(accepted)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
-                  <input type="radio" name="privacyConsent" checked={form.privacyConsent === accepted} onChange={() => set("privacyConsent", accepted)} />
-                  {accepted ? "동의" : "미동의"}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <hr className="border-slate-200" />
-          <fieldset aria-describedby="consent-description-1" className="min-w-0">
-            <legend className="text-sm font-bold text-navy-900">{editId ? "경험정보 공개 동의 (선택)" : "경험정보 공개 동의 (필수)"}</legend>
-            <p id="consent-description-1" className="mt-1 text-sm leading-relaxed text-slate-600">작성한 경험정보와 사진을 관리자 승인 후 다른 이용자에게 공개하는 것에 동의합니다.</p>
-            <div className="flex gap-4">
-              {["동의", "미동의"].map((choice) => (
-                <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
-                  <input type="radio" name="consent" checked={form.consent === choice} onChange={() => set("consent", choice)} /> {choice}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <hr className="border-slate-200" />
-          <fieldset aria-describedby="consent-description-2" className="min-w-0">
-            <legend className="text-sm font-bold text-navy-900">AI 활용 동의 (선택)</legend>
-            <p id="consent-description-2" className="mt-1 text-sm leading-relaxed text-slate-600">작성한 경험정보를 AI 요약 및 검색용 태그 생성에 활용하는 것에 동의합니다.</p>
-            <div className="flex gap-4">
-              {["동의", "미동의"].map((choice) => (
-                <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
-                  <input type="radio" name="aiConsent" checked={form.aiConsent === choice} onChange={() => set("aiConsent", choice)} /> {choice}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        <div className="space-y-3 py-1">
+          <ConsentItem
+            title="개인정보 수집·이용 동의"
+            required
+            summary="서비스 이용을 위한 개인정보 수집 및 이용에 관한 동의입니다."
+            detail={[
+              "잇고(ITGO)는 회원 계정 관리, 작성자 확인, 경험정보 등록 및 게시물 관리, 서비스 이용 관련 안내와 문의 응대를 위해 개인정보를 수집·이용합니다.",
+              "수집 항목: 계정 식별정보, 이메일 주소, 닉네임, 게시물 작성 및 수정 이력 등 실제 서비스 운영에 필요한 정보",
+              "보유 및 이용 기간: 회원 탈퇴 시까지 보유하며, 관계 법령에 따라 보존이 필요한 경우 해당 법령에서 정한 기간 동안 별도 보관합니다.",
+              "※ 동의를 거부할 권리가 있으며, 필수 항목에 동의하지 않을 경우 회원가입 및 경험정보 등록 서비스를 이용할 수 없습니다.",
+            ]}
+          >
+            {[true, false].map((accepted) => (
+              <label key={String(accepted)} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+                <input type="radio" name="privacyConsent" checked={form.privacyConsent === accepted} onChange={() => set("privacyConsent", accepted)} />
+                {accepted ? "동의" : "미동의"}
+              </label>
+            ))}
+          </ConsentItem>
+          <ConsentItem
+            title="경험정보 게시·공개 및 이용 동의"
+            required={!editId}
+            summary="작성한 경험정보를 관리자 검토 후 다른 이용자에게 공개하는 것에 관한 동의입니다."
+            detail={[
+              "작성자가 등록한 경험정보, 사진 및 첨부파일을 관리자 검토·승인 후 잇고 서비스 내 다른 이용자에게 공개하는 것에 동의합니다.",
+              "공개 항목: 경험정보 제목, 본문, 사진, 첨부파일 및 게시물에 포함된 정보",
+              "공개 범위: 비회원 포함 전체 이용자에게 공개됩니다.",
+              "이용 목적: 경험정보의 게시, 저장, 검색, 분류, 열람 및 서비스 운영",
+              "게시물의 저작권은 작성자에게 있으며, 잇고는 서비스 제공 및 운영에 필요한 범위에서 게시물을 이용합니다. 서비스 외부 홍보 등에 활용할 경우 별도의 동의를 받습니다.",
+              "※ 동의를 거부할 경우 경험정보를 공개 게시물로 등록할 수 없습니다. 단, 기본적인 서비스 열람에는 불이익이 없습니다.",
+            ]}
+          >
+            {["동의", "미동의"].map((choice) => (
+              <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+                <input type="radio" name="consent" checked={form.consent === choice} onChange={() => set("consent", choice)} /> {choice}
+              </label>
+            ))}
+          </ConsentItem>
+          <ConsentItem
+            title="AI 활용 및 처리 동의"
+            summary="AI를 활용한 경험정보 요약 및 검색용 태그 생성에 관한 동의입니다."
+            detail={[
+              "작성한 경험정보의 요약문 및 검색용 태그 생성을 위해 게시물 내용을 AI 서비스로 처리하는 것에 동의합니다.",
+              "활용 목적: 경험정보 자동 요약, 검색용 태그 생성 및 정보 탐색 편의 제공",
+              "활용 항목: 작성한 경험정보의 제목 및 본문 텍스트",
+              "※ AI 활용에 동의하지 않아도 경험정보 등록, 게시 및 열람 등 기본적인 서비스 이용에는 제한이 없습니다. AI 기능만 이용할 수 없으며, 동의는 언제든지 철회할 수 있습니다.",
+            ]}
+          >
+            {["동의", "미동의"].map((choice) => (
+              <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+                <input type="radio" name="aiConsent" checked={form.aiConsent === choice} onChange={() => set("aiConsent", choice)} /> {choice}
+              </label>
+            ))}
+          </ConsentItem>
+          <ConsentItem
+            title="작성자 정보 공개 동의"
+            summary="게시물과 함께 작성자의 프로필 정보를 공개하는 것에 관한 동의입니다."
+            detail={[
+              "경험정보의 출처 확인과 이용자의 정보 탐색을 돕기 위해 작성자 프로필 정보를 게시물과 함께 공개하는 것에 동의합니다.",
+              "공개 항목: 닉네임, 소속 대학, 전공, 학년 등 이용자가 공개를 선택한 정보",
+              "공개 목적: 작성자 식별, 경험정보의 출처 확인 및 관심 분야별 정보 탐색 지원",
+              "※ 동의를 거부하셔도 경험정보 등록 및 열람에는 불이익이 없으며, 동의하지 않은 작성자 정보는 다른 이용자에게 공개되지 않습니다.",
+            ]}
+          >
+            {["동의", "미동의"].map((choice) => (
+              <label key={choice} className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+                <input type="radio" name="authorConsent" checked={form.authorConsent === choice} onChange={() => set("authorConsent", choice)} /> {choice}
+              </label>
+            ))}
+          </ConsentItem>
         </div>
         {error && <p className="text-sm text-red-800">{error}</p>}
         {!isSupabaseConfigured() ? (

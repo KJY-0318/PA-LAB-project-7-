@@ -14,7 +14,7 @@ import { isPublicPost, relatedPosts } from "../domain/post";
 import { searchableAiTags } from "../domain/search";
 import { beginPageViewAttempt } from "../domain/pageView";
 import { galleryWithoutPlacedPhotos, sectionVisible, storedSection } from "../domain/sectionBody";
-import { displayAuthor, formatDate } from "../lib/format";
+import { formatDate, publicDisplayAuthor } from "../lib/format";
 import { useApp } from "../store";
 
 export function PostDetailPage() {
@@ -105,7 +105,7 @@ export function PostDetailPage() {
         <h1 className="mt-4 text-[1.75rem] font-bold leading-snug text-navy-950 sm:text-[2rem]">{post.title}</h1>
         <FeedbackLink className="mt-2" />
         <p className="mt-3 text-[13px] leading-snug text-slate-600 sm:text-sm">
-          {displayAuthor(post)} · {formatDate(post.createdAt)}
+          {publicDisplayAuthor(post)} · {formatDate(post.createdAt)}
         </p>
         <div className="mt-4">
           <EngagementBar

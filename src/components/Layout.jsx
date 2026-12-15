@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { useApp } from "../store";
 
 const navClass = ({ isActive }) =>
-  `rounded-md px-3 py-2 text-[15px] font-medium leading-snug transition sm:text-base ${
-    isActive ? "bg-white/15 text-white" : "text-slate-100 hover:bg-white/10 hover:text-white"
+  `rounded-md px-2.5 py-2 text-[14px] font-semibold leading-snug text-[#0D2B55] transition sm:px-3 sm:text-[15px] ${
+    isActive ? "bg-[#559CFF]/15" : "hover:bg-slate-100"
   }`;
 
 export function Layout() {
@@ -13,15 +13,12 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="bg-navy-950 text-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[13px] tracking-wide text-white">가천대학교 행정학과</p>
-            <Link to="/" className="mt-0.5 block text-lg font-semibold leading-snug text-white">
-              행정학과 경험정보 통합 플랫폼
-            </Link>
-          </div>
-          <nav className="flex flex-wrap items-center gap-x-1 gap-y-1 sm:justify-end">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto box-border flex min-h-[90px] max-w-[1400px] items-center justify-between gap-3 px-4 py-2 md:px-6 lg:px-12">
+          <Link to="/" className="flex shrink-0 items-center" aria-label="잇고 메인페이지">
+            <img src="/itgo-logo.png" alt="잇고 ITGO" className="h-auto w-[116px]" />
+          </Link>
+          <nav className="flex min-w-0 flex-wrap items-center justify-end gap-x-0.5 gap-y-1">
             <NavLink to="/register" className={navClass}>
               경험정보 등록하기
             </NavLink>
@@ -29,7 +26,7 @@ export function Layout() {
               저장한 글
             </NavLink>
             {!authReady ? (
-              <span className="px-3 py-2 text-[15px] text-slate-200">확인 중</span>
+              <span className="px-3 py-2 text-[15px] font-semibold text-[#0D2B55]">확인 중</span>
             ) : isAdmin ? (
               <>
                 <NavLink to="/admin" className={navClass}>
@@ -38,10 +35,10 @@ export function Layout() {
                 <NavLink to="/mypage" className={navClass}>
                   마이페이지
                 </NavLink>
-                <span className="px-2 text-[13px] text-slate-200">관리자</span>
+                <span className="px-2 text-[13px] font-semibold text-[#0D2B55]">관리자</span>
                 <button
                   type="button"
-                  className="rounded-md px-3 py-2 text-[15px] text-slate-100 hover:bg-white/10 sm:text-base"
+                  className="rounded-md px-2.5 py-2 text-[14px] font-semibold text-[#0D2B55] hover:bg-slate-100 sm:px-3 sm:text-[15px]"
                   onClick={async () => {
                     await signOut();
                     navigate("/");
@@ -52,13 +49,13 @@ export function Layout() {
               </>
             ) : session?.userId ? (
               <>
-                {isGuest ? <span className="px-2 text-[13px] text-slate-200">게스트</span> : null}
+                {isGuest ? <span className="px-2 text-[13px] font-semibold text-[#0D2B55]">게스트</span> : null}
                 <NavLink to="/mypage" className={navClass}>
                   마이페이지
                 </NavLink>
                 <button
                   type="button"
-                  className="rounded-md px-3 py-2 text-[15px] text-slate-100 hover:bg-white/10 sm:text-base"
+                  className="rounded-md px-2.5 py-2 text-[14px] font-semibold text-[#0D2B55] hover:bg-slate-100 sm:px-3 sm:text-[15px]"
                   onClick={async () => {
                     await signOut();
                     navigate("/");
@@ -85,7 +82,7 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="mt-auto border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-8 text-[15px] leading-[1.65] text-slate-600">
+        <div className="mx-auto box-border max-w-[1400px] px-4 py-8 text-[15px] leading-[1.65] text-slate-600 md:px-6 lg:px-12">
           <p className="font-medium text-navy-900">가천대학교 행정학과 P-실무프로젝트 7조 프로토타입</p>
           <p className="mt-2 leading-[1.65]">
             본 사이트는 수업 과제로 제작된 경험정보 통합 플랫폼입니다. 가천대학교 공식 홈페이지가 아닙니다. 공개 승인 글은

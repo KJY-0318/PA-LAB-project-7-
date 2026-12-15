@@ -7,7 +7,7 @@ import { commentCounts } from "./commentRepo";
 import { mediaCounts } from "./postMedia";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
 import { readJson, writeJson } from "./storage";
-import { AI_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION, validNewConsentForm } from "../domain/consent";
+import { AI_CONSENT_VERSION, AUTHOR_PROFILE_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION, authorPublicFields, validNewConsentForm } from "../domain/consent";
 
 const listeners = new Set();
 
@@ -161,8 +161,10 @@ export async function submitExperience(form) {
       tags: form.tags ?? [],
       ai_summary: form.aiSummary ?? [],
       ai_consent: form.aiConsent ?? "미동의",
-      author_name: form.authorName,
-      visibility: form.visibility,
+      author_profile_consent: form.authorConsent,
+      author_profile_consent_version: AUTHOR_PROFILE_CONSENT_VERSION,
+      author_name: authorPublicFields(form).authorName,
+      visibility: authorPublicFields(form).visibility,
       consent: form.consent,
       privacy_consent: form.privacyConsent === true,
       privacy_consent_version: PRIVACY_CONSENT_VERSION,
@@ -239,10 +241,12 @@ export async function saveMyPost(id, form, version, revisionVersion = null) {
       job_detail: form.jobDetail ?? "",
       tags: form.tags ?? [],
       related_courses: form.relatedCourses ?? [],
-      visibility: form.visibility,
+      visibility: authorPublicFields(form).visibility,
       consent: form.consent,
       ai_consent: form.aiConsent,
-      author_name: form.authorName,
+      author_profile_consent: form.authorConsent,
+      author_profile_consent_version: AUTHOR_PROFILE_CONSENT_VERSION,
+      author_name: authorPublicFields(form).authorName,
       privacy_consent: form.privacyConsent === true,
       privacy_consent_version: PRIVACY_CONSENT_VERSION,
       public_consent_version: PUBLIC_CONSENT_VERSION,
@@ -281,10 +285,12 @@ export async function commitRichPost(id, version, form, media, revisionVersion =
       job_detail: form.jobDetail ?? "",
       tags: form.tags ?? [],
       related_courses: form.relatedCourses ?? [],
-      visibility: form.visibility,
+      visibility: authorPublicFields(form).visibility,
       consent: form.consent,
       ai_consent: form.aiConsent,
-      author_name: form.authorName,
+      author_profile_consent: form.authorConsent,
+      author_profile_consent_version: AUTHOR_PROFILE_CONSENT_VERSION,
+      author_name: authorPublicFields(form).authorName,
       revision_version: revisionVersion,
       privacy_consent: form.privacyConsent === true,
       privacy_consent_version: PRIVACY_CONSENT_VERSION,

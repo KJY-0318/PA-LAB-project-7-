@@ -6,6 +6,12 @@ export function displayAuthor(post) {
   return "익명";
 }
 
+/** Public pages. Missing consent is not treated as agreement. */
+export function publicDisplayAuthor(post) {
+  if (post?.authorProfileConsent !== "동의") return "익명";
+  return displayAuthor(post);
+}
+
 export function visibilityLabel(value) {
   return VISIBILITY_OPTIONS.find((o) => o.value === value)?.label ?? value ?? "미입력";
 }

@@ -78,6 +78,8 @@ export function normalizePost(raw) {
     aiGeneratedAt: raw.aiGeneratedAt || "",
     aiContentHash: raw.aiContentHash || "",
     aiConsent: raw.aiConsent == null || raw.aiConsent === "" ? undefined : raw.aiConsent === "동의" ? "동의" : "미동의",
+    authorProfileConsent: raw.authorProfileConsent === "동의" || raw.authorProfileConsent === "미동의" ? raw.authorProfileConsent : undefined,
+    authorProfileConsentAt: raw.authorProfileConsentAt || undefined,
     summarySource: raw.summarySource || "seed-example",
     tags: Array.isArray(raw.tags) ? raw.tags.filter((x) => typeof x === "string") : [],
     createdAt: raw.createdAt || "2026-01-01",

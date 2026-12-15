@@ -239,6 +239,7 @@ export function AdminPostPage() {
           <div>진로 분야: {post.careerField || "미입력"}</div>
           <div>준비기간: {post.preparationPeriod || "미입력"}</div>
           <div>작성자가 입력한 이름: {post.authorName || "미입력"}</div>
+          <div>작성자 정보 공개 동의: {post.authorProfileConsent || "기록 없음"}</div>
           <div>공개 범위: {visibilityLabel(post.visibility)} ({post.visibility || "미입력"})</div>
           <div className="sm:col-span-2">공개 화면 표시 이름: {displayAuthor(post)}</div>
         </dl>
