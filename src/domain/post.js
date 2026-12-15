@@ -125,7 +125,10 @@ export function postExcerpt(post) {
     if (text.startsWith("{")) {
       try {
         const item = JSON.parse(text);
-        if (item?.headline) return String(item.headline);
+        const headline = String(item?.headline || "").replace(/\s+/g, " ").trim();
+        const detail = String(item?.detail || "").replace(/\s+/g, " ").trim();
+        if (headline && detail) return detail.startsWith(headline) ? detail : `${headline} ${detail}`;
+        if (detail || headline) return detail || headline;
       } catch {
         /* 기존 문장 요약을 그대로 사용 */
       }
