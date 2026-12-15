@@ -37,7 +37,7 @@ assert.doesNotMatch(requiredPublic, /save_my_post_with_consent|commit_rich_post_
 assert.match(write, /AI 활용 및 처리 동의/);
 assert.match(write, /작성자 정보 공개 동의/);
 assert.match(write, /authorPublicFields/);
-const consentStart = write.indexOf('<div className="space-y-3 py-1">');
+const consentStart = write.indexOf('<div className="space-y-1.5">');
 const consentArea = write.slice(consentStart, write.indexOf("{error &&", consentStart));
 assert.equal((consentArea.match(/type="radio"/g) || []).length, 4);
 assert.equal((consentArea.match(/\["동의", "미동의"\]/g) || []).length, 3);

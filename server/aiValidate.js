@@ -1,3 +1,5 @@
+import { resolveSummaryIcon } from "../src/domain/aiSummary.js";
+
 const TAG_MAX = 20;
 const TAG_LIMIT = 5;
 const GENERIC_TAGS = new Set(["시험", "준비", "공부", "후기", "경험", "합격", "학교생활", "기타", "준비기간", "준비 기간", "공부방법", "공부 방법"]);
@@ -38,6 +40,18 @@ export function uniqueTags(tags) {
   return out.slice(0, TAG_LIMIT);
 }
 
+function summaryItem(raw, used) {
+  const icon = resolveSummaryIcon(raw?.icon || raw?.emoji, used);
+  const headline = String(raw?.headline || "").replace(/\s+/g, " ").trim();
+  const detail = String(raw?.detail || "").trim();
+  if (!headline || !detail) throw new Error("요약 항목에는 핵심 요약과 부연 설명이 필요합니다.");
+  return JSON.stringify({
+    icon,
+    headline: headline.slice(0, 80),
+    detail: detail.slice(0, 800),
+  });
+}
+
 export function validateAiPayload(raw) {
   let data = raw;
   if (typeof raw === "string") {
@@ -48,8 +62,14 @@ export function validateAiPayload(raw) {
     }
   }
   if (!data || typeof data !== "object") throw new Error("AI 응답 형식이 올바르지 않습니다.");
-  const summary = Array.isArray(data.summary) ? data.summary.map((s) => String(s || "").trim()).filter(Boolean) : [];
-  if (summary.length !== 3) throw new Error("요약은 정확히 3문장이어야 합니다.");
+  const summary = Array.isArray(data.summary) ? data.summary : [];
+  if (summary.length !== 3) throw new Error("요약은 정확히 3개여야 합니다.");
   const tags = uniqueTags(data.tags);
-  return { summary: summary.map((s) => s.slice(0, 180)), tags };
+  if (summary.every((item) => typeof item === "string" || item == null)) {
+    const lines = summary.map((item) => String(item || "").trim()).filter(Boolean);
+    if (lines.length !== 3) throw new Error("요약은 정확히 3문장이어야 합니다.");
+    return { summary: lines.map((item) => item.slice(0, 180)), tags };
+  }
+  const used = new Set();
+  return { summary: summary.map((item) => summaryItem(item, used)), tags };
 }

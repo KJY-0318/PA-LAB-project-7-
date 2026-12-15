@@ -120,7 +120,18 @@ export function buildSummary(form) {
 
 export function postExcerpt(post) {
   const summary = Array.isArray(post?.aiSummary) ? post.aiSummary.find((s) => String(s).trim()) : "";
-  if (summary) return summary;
+  if (summary) {
+    const text = String(summary).trim();
+    if (text.startsWith("{")) {
+      try {
+        const item = JSON.parse(text);
+        if (item?.headline) return String(item.headline);
+      } catch {
+        /* 기존 문장 요약을 그대로 사용 */
+      }
+    }
+    return text;
+  }
   const content = String(post?.content || "").replace(/\s+/g, " ").trim();
   return content.slice(0, 120);
 }

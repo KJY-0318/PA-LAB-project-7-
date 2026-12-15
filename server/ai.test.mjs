@@ -40,6 +40,40 @@ try {
 }
 assert.equal(threw, true);
 
+const rich = validateAiPayload({
+  summary: [
+    { icon: "award", headline: "국가직 7급 세무직에 합격", detail: "군 복무 중 진로를 정하고 2년 이상 준비해 세무직에 합격했다." },
+    { icon: "book-open", headline: "기본서와 기출을 반복", detail: "기본서를 반복하고 기출로 취약 과목을 보완했다. 스터디에서 답안 구조를 점검했다." },
+    { icon: "not-an-icon", headline: "시간 배분을 고정", detail: "모의고사에서 과목별 시간을 정해 실전 페이스를 맞췄다." },
+  ],
+  tags: ["세무직", "PSAT"],
+});
+assert.equal(rich.summary.length, 3);
+assert.equal(JSON.parse(rich.summary[0]).icon, "award");
+assert.notEqual(JSON.parse(rich.summary[2]).icon, "not-an-icon");
+assert.equal(JSON.parse(rich.summary[0]).headline, "국가직 7급 세무직에 합격");
+assert.match(JSON.parse(rich.summary[1]).detail, /스터디/);
+
+const samples = [
+  { type: "합격수기", icons: ["award", "pen-line", "lightbulb"] },
+  { type: "현장실습", icons: ["briefcase", "wrench", "users"] },
+  { type: "교환학생", icons: ["globe", "graduation-cap", "lightbulb"] },
+  { type: "학교생활", icons: ["graduation-cap", "users", "target"] },
+];
+for (const sample of samples) {
+  const result = validateAiPayload({
+    summary: sample.icons.map((icon, index) => ({
+      icon,
+      headline: `${sample.type} 핵심 ${index + 1}`,
+      detail: `${sample.type} 원문에 있는 준비와 활동, 어려웠던 점과 얻은 점을 설명하는 문장이다.`,
+    })),
+    tags: [sample.type],
+  });
+  const icons = result.summary.map((item) => JSON.parse(item).icon);
+  assert.equal(new Set(icons).size, 3);
+  assert.ok(result.summary.every((item) => JSON.parse(item).detail.length > 20));
+}
+
 assert.match(subtypeHelp("학교생활경험", "인턴십"), /직무 경험/);
 assert.match(subtypeHelp("학교생활경험", "현장실습"), /학점/);
 assert.match(subtypeHelp("합격수기", "전문직 시험"), /세무사/);

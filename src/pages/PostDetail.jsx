@@ -14,8 +14,68 @@ import { isPublicPost, relatedPosts } from "../domain/post";
 import { searchableAiTags } from "../domain/search";
 import { beginPageViewAttempt } from "../domain/pageView";
 import { galleryWithoutPlacedPhotos, sectionVisible, storedSection } from "../domain/sectionBody";
+import { parseSummaryItem } from "../domain/aiSummary";
 import { formatDate, publicDisplayAuthor } from "../lib/format";
 import { useApp } from "../store";
+
+const SUMMARY_ICON_PATHS = {
+  "book-open": ["M12 7v14", "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"],
+  "pen-line": ["M13 21h8", "M15 5l4 4", "M12.5 7.5l-8.1 8.1a2 2 0 0 0-.5.9L3 21l4.5-.9a2 2 0 0 0 .9-.5l8.1-8.1"],
+  briefcase: ["M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16", "M2 8h20v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"],
+  award: ["M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z", "M8.21 13.89 7 23l5-3 5 3-1.21-9.12"],
+  "graduation-cap": ["M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z", "M22 10v6", "M6 12v4c0 2 2.7 4 6 4s6-2 6-4v-4"],
+  globe: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M2 12h20", "M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"],
+  users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M16 3.128a4 4 0 0 1 0 7.744", "M22 21v-2a4 4 0 0 0-3-3.87", "M9 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
+  lightbulb: ["M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4"],
+  target: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z", "M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
+  wrench: ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"],
+  calendar: ["M8 2v4", "M16 2v4", "M3 10h18", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"],
+  headphones: ["M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"],
+  flag: ["M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", "M4 22v-7"],
+  "message-circle": ["M7.9 20A9 9 0 1 0 4 16.1L2 22z"],
+};
+
+function SummaryIcon({ name }) {
+  const paths = SUMMARY_ICON_PATHS[name] || SUMMARY_ICON_PATHS.lightbulb;
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-[#EDF3FC] text-[#0D2B55]" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        {paths.map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </svg>
+    </span>
+  );
+}
+
+function SummaryList({ items }) {
+  if (items.every((item) => item.kind === "plain")) {
+    return (
+      <ol className="list-decimal space-y-2 pl-5 text-base leading-[1.8] text-slate-800">
+        {items.map((item) => (
+          <li key={item.text}>{item.text}</li>
+        ))}
+      </ol>
+    );
+  }
+  return (
+    <div className="space-y-[18px]">
+      {items.map((item) =>
+        item.kind === "plain" ? (
+          <p key={item.text} className="text-base leading-[1.8] text-slate-800">{item.text}</p>
+        ) : (
+          <article key={`${item.icon}-${item.headline}`} className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-x-3">
+            <SummaryIcon name={item.icon} />
+            <div className="min-w-0">
+              <p className="text-[17px] font-bold leading-snug text-[#0D2B55] sm:text-[18px]">{item.headline}</p>
+              <p className="mt-1.5 whitespace-pre-wrap text-[14px] font-normal leading-7 text-[#475569] sm:text-[15px]">{item.detail}</p>
+            </div>
+          </article>
+        ),
+      )}
+    </div>
+  );
+}
 
 export function PostDetailPage() {
   const { id } = useParams();
@@ -122,11 +182,7 @@ export function PostDetailPage() {
 
       {post.aiStatus === "ready" && post.aiSummary.length === 3 ? (
         <ContentSection title="AI 핵심 3줄 요약" tone="ai">
-          <ol className="list-decimal space-y-2 pl-5 text-base leading-[1.8] text-slate-800">
-            {post.aiSummary.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ol>
+          <SummaryList items={post.aiSummary.map(parseSummaryItem)} />
           <p className="mt-4 text-[13px] text-slate-500">AI가 원문을 기반으로 생성한 요약입니다.</p>
         </ContentSection>
       ) : null}

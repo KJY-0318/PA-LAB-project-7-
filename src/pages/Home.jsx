@@ -155,19 +155,17 @@ export function HomePage() {
           <p className="hero-copy inline-flex max-w-full rounded-full border border-white/45 bg-[#3d7fe8]/35 px-4 py-1.5 text-[13px] font-medium leading-snug tracking-wide text-white sm:text-sm">
             가천대학교 행정학과 경험정보 통합 플랫폼
           </p>
-          <h1 className="mt-4 max-w-full text-left text-[1.75rem] font-bold leading-tight text-white sm:text-[2.05rem] min-[1100px]:whitespace-nowrap min-[1100px]:text-[2.35rem]">
-            경험을 잇고, 사람을 잇고,{" "}
-            <span className="relative inline-block whitespace-nowrap">
-              기회를 잇는다.
-              <svg className="absolute -bottom-1 left-0 h-3 w-full" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true">
-                <path d="M2 9 C 36 3, 70 13, 110 7 S 170 2, 218 8" fill="none" stroke="#E8F4FF" strokeWidth="4.5" strokeLinecap="round" />
-              </svg>
-            </span>
+          <h1 className="mt-4 max-w-full text-left text-[1.45rem] font-bold leading-[1.32] tracking-[-0.02em] text-white min-[400px]:text-[1.55rem] sm:text-[2.05rem] sm:leading-tight sm:tracking-normal min-[1100px]:whitespace-nowrap min-[1100px]:text-[2.35rem]">
+            <span className="block sm:inline">경험을 잇고,</span>{" "}
+            <span className="block whitespace-nowrap sm:inline">사람을 잇고, 기회를 잇는다.</span>
           </h1>
-          <div className="hero-copy">
-            <p className="mt-3 text-left text-[17px] font-medium leading-snug text-white sm:text-lg">선배의 경험이 후배의 길이 되는 곳, 잇고.</p>
-            <p className="mt-0.5 text-left text-[15px] font-normal leading-snug text-white/95 sm:text-[16px]">
-              합격수기부터 학교생활 경험까지, 나에게 필요한 정보를 찾고 나만의 경험을 공유해 보세요.
+          <div className="hero-copy mt-2.5 text-left sm:mt-3">
+            <p className="whitespace-nowrap text-[16px] font-semibold leading-snug text-white sm:whitespace-normal sm:text-[17px] sm:font-medium">
+              선배의 경험이 후배의 길이 되는 곳, 잇고.
+            </p>
+            <p className="mt-[5px] text-[14px] font-normal leading-snug text-white/95 sm:mt-0.5 sm:text-[16px]">
+              <span className="block sm:inline">합격수기부터 학교생활 경험까지,</span>{" "}
+              <span className="block sm:inline">나에게 필요한 정보를 찾고 나만의 경험을 공유해 보세요.</span>
             </p>
           </div>
           <form className="mt-5 rounded-[18px] border border-white/80 bg-white/[0.88] p-3.5 text-[#183153] sm:p-4" onSubmit={commitSearch}>

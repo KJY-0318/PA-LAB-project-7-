@@ -4,6 +4,7 @@ import { ContentSection } from "../components/ContentSection";
 import { PostOutline } from "../components/PostOutline";
 import { RichDocView } from "../components/RichDocView";
 import { RichTextEditor } from "../components/RichTextEditor";
+import { editorToSummary, summaryToEditor } from "../domain/aiSummary";
 import { galleryWithoutPlacedPhotos, storedSection } from "../domain/sectionBody";
 import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
@@ -37,7 +38,7 @@ export function AdminPostPage() {
     difficultiesDoc: post?.difficultiesDoc || null,
     adviceDoc: post?.adviceDoc || null,
   });
-  const [summaryText, setSummaryText] = useState((post?.aiSummary || []).join("\n"));
+  const [summaryText, setSummaryText] = useState(summaryToEditor(post?.aiSummary));
   const [tagsText, setTagsText] = useState((post?.aiTags || []).join(", "));
   const [msg, setMsg] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
@@ -66,7 +67,7 @@ export function AdminPostPage() {
       difficultiesDoc: post.difficultiesDoc || null,
       adviceDoc: post.adviceDoc || null,
     });
-    setSummaryText((post.aiSummary || []).join("\n"));
+    setSummaryText(summaryToEditor(post.aiSummary));
     setTagsText((post.aiTags || []).join(", "));
   }, [post?.id]);
 
@@ -163,7 +164,7 @@ export function AdminPostPage() {
   }
 
   async function saveAiFields() {
-    const summary = summaryText.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    const summary = editorToSummary(summaryText);
     const tags = tagsText.split(/[,#\n]/).map((s) => s.trim()).filter(Boolean);
     setAiBusy(true);
     try {
@@ -283,8 +284,8 @@ export function AdminPostPage() {
         </p>
         <p className="mt-2 text-[13px] text-slate-500">작성자 원문과 별도로, AI가 생성하거나 관리자가 수정한 내용입니다.</p>
         <label className="mt-4 block text-sm font-medium">
-          AI 3줄 요약 (줄마다 1문장)
-          <textarea className={input} rows={3} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />
+          AI 요약 (항목 사이는 빈 줄, 핵심 다음 줄에 부연 설명)
+          <textarea className={input} rows={8} value={summaryText} onChange={(e) => setSummaryText(e.target.value)} />
         </label>
         <label className="mt-4 block text-sm font-medium">
           AI 태그 (쉼표로 구분, 최대 5개)
