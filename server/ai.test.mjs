@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripPersonalInfo } from "./aiSanitize.js";
-import { uniqueTags, validateAiPayload } from "./aiValidate.js";
+import { assertStructuredSummary, uniqueTags, validateAiPayload } from "./aiValidate.js";
 import { subtypeHelp } from "../src/data/constants.js";
 
 assert.equal(stripPersonalInfo("문의 test@gachon.ac.kr 010-1234-5678").includes("[이메일]"), true);
@@ -39,6 +39,14 @@ try {
   threw = true;
 }
 assert.equal(threw, true);
+
+let plainRejected = false;
+try {
+  assertStructuredSummary(["한 줄 요약입니다.", "둘째 문장입니다.", "셋째 문장입니다."]);
+} catch (err) {
+  plainRejected = /기존 요약은 유지됩니다/.test(err.message);
+}
+assert.equal(plainRejected, true);
 
 const rich = validateAiPayload({
   summary: [
@@ -88,6 +96,9 @@ assert.match(handler, /hasReadySummary \? \(post\.ai_tags \|\| \[\]\) : result\.
 assert.match(handler, /if \(!hasReadySummary\) \{\s*try \{\s*await writePost\(supabase, post, \{ ai_status: "failed" \}\)/);
 assert.match(handler, /p_tags: patch\.ai_tags/);
 assert.match(openai, /2~5개/);
+assert.match(openai, /assertStructuredSummary/);
+assert.match(handler, /payload\?\.ok !== true/);
+assert.match(handler, /isStructuredSummary\(fresh\?\.ai_summary\)/);
 assert.doesNotMatch(openai, /uniqueTags\(post\.tags\)/);
 
 console.log("ai tests passed");

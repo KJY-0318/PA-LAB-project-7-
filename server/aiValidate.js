@@ -73,3 +73,15 @@ export function validateAiPayload(raw) {
   const used = new Set();
   return { summary: summary.map((item) => summaryItem(item, used)), tags };
 }
+
+export function assertStructuredSummary(summary) {
+  const ok = Array.isArray(summary) && summary.length === 3 && summary.every((item) => {
+    try {
+      const parsed = JSON.parse(item);
+      return parsed?.icon && parsed?.headline && parsed?.detail;
+    } catch {
+      return false;
+    }
+  });
+  if (!ok) throw new Error("AI가 핵심 요약, 부연 설명, 아이콘 형식으로 응답하지 않았습니다. 기존 요약은 유지됩니다.");
+}

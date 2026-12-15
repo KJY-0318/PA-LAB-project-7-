@@ -82,23 +82,41 @@ async function applyAi(supabase, post, patch) {
     p_id: post.id,
     p_edit_version: post.edit_version,
     p_status: patch.ai_status,
-    p_summary: patch.ai_summary || null,
-    p_tags: patch.ai_tags || null,
+    p_summary: patch.ai_summary ?? null,
+    p_tags: patch.ai_tags ?? null,
     p_hash: patch.ai_content_hash || "",
   });
   if (error) throw error;
   const payload = typeof data === "string" ? JSON.parse(data) : data;
-  if (payload?.code === "stale") {
-    return { stale: true };
+  if (payload?.ok !== true) {
+    return {
+      stale: payload?.code === "stale",
+      skipped: Boolean(payload?.skipped),
+      error: payload?.code === "stale"
+        ? "게시글이 수정되어 AI 결과를 저장하지 않았습니다."
+        : payload?.code === "forbidden"
+          ? "요약을 저장할 권한이 없습니다."
+          : "요약을 데이터베이스에 저장하지 못했습니다. 기존 요약은 유지됩니다.",
+    };
   }
-  if (payload?.skipped) return { skipped: true };
-  return { stale: false };
+  return { stale: false, skipped: false };
+}
+
+function isStructuredSummary(summary) {
+  return Array.isArray(summary) && summary.length === 3 && summary.every((item) => {
+    try {
+      const parsed = JSON.parse(item);
+      return parsed?.icon && parsed?.headline && parsed?.detail;
+    } catch {
+      return false;
+    }
+  });
 }
 
 async function writePost(supabase, post, patch) {
   const applied = await applyAi(supabase, post, patch);
-  if (applied.stale) return { stale: true };
-  return { stale: false };
+  if (applied.stale || applied.skipped || applied.error) return applied;
+  return { stale: false, skipped: false };
 }
 
 async function generateOne(supabase, postId, { force = false } = {}) {
@@ -124,7 +142,7 @@ async function generateOne(supabase, postId, { force = false } = {}) {
 
   if (!hasReadySummary) {
     const pending = await writePost(supabase, post, { ai_status: "pending" });
-    if (pending.stale) return { ok: false, skipped: true, reason: "게시글이 수정되어 AI 결과를 저장하지 않았습니다.", id: postId };
+    if (pending.stale || pending.error) return { ok: false, skipped: true, reason: pending.error || "게시글이 수정되어 AI 결과를 저장하지 않았습니다.", id: postId };
   }
   try {
     const result = await generateSummaryAndTags(post);
@@ -136,8 +154,15 @@ async function generateOne(supabase, postId, { force = false } = {}) {
       ai_content_hash: hash,
       summary_source: "openai",
     });
-    if (saved.stale) return { ok: false, skipped: true, reason: "생성 중에 게시글이 바뀌어 이전 요약을 저장하지 않았습니다.", id: postId };
-    return { ok: true, skipped: false, id: postId, summary: result.summary, tags: hasReadySummary ? (post.ai_tags || []) : result.tags };
+    if (saved.stale || saved.skipped || saved.error) {
+      return { ok: false, skipped: false, id: postId, error: saved.error || "요약을 데이터베이스에 저장하지 못했습니다. 기존 요약은 유지됩니다." };
+    }
+    const { data: fresh, error: freshError } = await supabase.from("posts").select("ai_summary, ai_tags").eq("id", postId).maybeSingle();
+    if (freshError) throw new Error(freshError.message);
+    if (!isStructuredSummary(fresh?.ai_summary)) {
+      return { ok: false, skipped: false, id: postId, error: "새 요약이 데이터베이스에 저장되지 않았습니다. 기존 요약은 유지됩니다." };
+    }
+    return { ok: true, skipped: false, id: postId, summary: fresh.ai_summary, tags: hasReadySummary ? (post.ai_tags || []) : result.tags };
   } catch (err) {
     if (!hasReadySummary) {
       try {

@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { createHash } from "node:crypto";
 import { contentHashParts, stripPersonalInfo } from "./aiSanitize.js";
-import { validateAiPayload } from "./aiValidate.js";
+import { assertStructuredSummary, validateAiPayload } from "./aiValidate.js";
 
 export const DEFAULT_MODEL = "gpt-4o-mini";
 export const MAX_OUTPUT_TOKENS = 1400;
@@ -65,6 +65,7 @@ export async function generateSummaryAndTags(post) {
   });
   const text = completion.choices?.[0]?.message?.content || "";
   const parsed = validateAiPayload(text);
+  assertStructuredSummary(parsed.summary);
   return {
     summary: parsed.summary,
     tags: parsed.tags,

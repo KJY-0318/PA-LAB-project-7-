@@ -69,7 +69,7 @@ export function AdminPostPage() {
     });
     setSummaryText(summaryToEditor(post.aiSummary));
     setTagsText((post.aiTags || []).join(", "));
-  }, [post?.id]);
+  }, [post?.id, JSON.stringify(post?.aiSummary || []), JSON.stringify(post?.aiTags || [])]);
 
   useEffect(() => {
     if (!id) return undefined;
