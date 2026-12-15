@@ -84,6 +84,8 @@ assert.match(subtypeHelp("학교생활경험", "기타"), /학교생활/);
 const handler = readFileSync(new URL("./aiHandler.js", import.meta.url), "utf8");
 const openai = readFileSync(new URL("./aiOpenAI.js", import.meta.url), "utf8");
 assert.match(handler, /ai_consent === "동의"/);
+assert.match(handler, /hasReadySummary \? \(post\.ai_tags \|\| \[\]\) : result\.tags/);
+assert.match(handler, /if \(!hasReadySummary\) \{\s*try \{\s*await writePost\(supabase, post, \{ ai_status: "failed" \}\)/);
 assert.match(handler, /p_tags: patch\.ai_tags/);
 assert.match(openai, /2~5개/);
 assert.doesNotMatch(openai, /uniqueTags\(post\.tags\)/);

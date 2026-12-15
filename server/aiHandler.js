@@ -114,29 +114,37 @@ async function generateOne(supabase, postId, { force = false } = {}) {
     };
   }
   const hash = hashContent(post);
-  if (!force && post.ai_content_hash === hash && post.ai_status === "ready" && Array.isArray(post.ai_summary) && post.ai_summary.length === 3) {
+  const hasReadySummary = post.ai_status === "ready" && Array.isArray(post.ai_summary) && post.ai_summary.length === 3;
+  if (!force && hasReadySummary && post.ai_content_hash === hash) {
     return { ok: true, skipped: true, reason: "내용이 같아 재생성하지 않았습니다.", id: postId };
   }
+  if (post.ai_consent !== "동의") {
+    return { ok: false, skipped: true, reason: "AI 활용에 동의하지 않은 게시글입니다.", id: postId };
+  }
 
-  const pending = await writePost(supabase, post, { ai_status: "pending" });
-  if (pending.stale) return { ok: false, skipped: true, reason: "게시글이 수정되어 AI 결과를 저장하지 않았습니다.", id: postId };
+  if (!hasReadySummary) {
+    const pending = await writePost(supabase, post, { ai_status: "pending" });
+    if (pending.stale) return { ok: false, skipped: true, reason: "게시글이 수정되어 AI 결과를 저장하지 않았습니다.", id: postId };
+  }
   try {
     const result = await generateSummaryAndTags(post);
     const saved = await writePost(supabase, post, {
       ai_summary: result.summary,
-      ai_tags: result.tags,
+      ai_tags: hasReadySummary ? (post.ai_tags || []) : result.tags,
       ai_generated_at: new Date().toISOString(),
       ai_status: "ready",
       ai_content_hash: hash,
       summary_source: "openai",
     });
     if (saved.stale) return { ok: false, skipped: true, reason: "생성 중에 게시글이 바뀌어 이전 요약을 저장하지 않았습니다.", id: postId };
-    return { ok: true, skipped: false, id: postId, summary: result.summary, tags: result.tags };
+    return { ok: true, skipped: false, id: postId, summary: result.summary, tags: hasReadySummary ? (post.ai_tags || []) : result.tags };
   } catch (err) {
-    try {
-      await writePost(supabase, post, { ai_status: "failed" });
-    } catch {
-      /* 상태 저장 실패는 원인 메시지보다 우선하지 않음 */
+    if (!hasReadySummary) {
+      try {
+        await writePost(supabase, post, { ai_status: "failed" });
+      } catch {
+        /* 상태 저장 실패는 원인 메시지보다 우선하지 않음 */
+      }
     }
     return { ok: false, skipped: false, id: postId, error: safeMessage(err) };
   }

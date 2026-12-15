@@ -154,7 +154,7 @@ export function AdminPostPage() {
     setMsg("");
     try {
       const result = await generateAi(post.id, { force });
-      setMsg(result.skipped ? result.reason : "AI 요약·태그를 생성했습니다.");
+      setMsg(result.skipped ? result.reason : "AI 요약을 다시 생성했습니다. 기존 태그는 유지됩니다.");
       await refresh(true);
     } catch (e) {
       setMsg(e?.message || "AI 생성에 실패했습니다.");
