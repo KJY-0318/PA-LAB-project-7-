@@ -97,7 +97,7 @@ export function WritePage() {
         difficulties: "",
         adviceToJuniors: "",
         tags: [],
-        visibility: "진로 분야 중심 공개",
+        visibility: "완전 익명",
         consent: null,
         aiConsent: null,
         authorConsent: null,
@@ -133,7 +133,7 @@ export function WritePage() {
           difficultiesDoc: source.difficulties_doc || null,
           adviceDoc: source.advice_doc || null,
           tags: source.tags || [],
-          visibility: source.visibility || "진로 분야 중심 공개",
+          visibility: source.visibility || "완전 익명",
           consent: source.consent === "동의" ? "동의" : "미동의",
           aiConsent: source.ai_consent === "동의" ? "동의" : "미동의",
           authorConsent: source.author_profile_consent === "동의" || source.author_profile_consent === "미동의" ? source.author_profile_consent : null,
@@ -701,7 +701,7 @@ export function WritePage() {
         <label className="block text-sm font-medium text-navy-900">
           공개 범위
           <select className={field} value={form.visibility} onChange={(e) => set("visibility", e.target.value)}>
-            {VISIBILITY_OPTIONS.map((x) => (
+            {VISIBILITY_OPTIONS.filter((x) => x.value !== "진로 분야 중심 공개" || form.visibility === x.value).map((x) => (
               <option key={x.value} value={x.value}>
                 {x.label}
               </option>
