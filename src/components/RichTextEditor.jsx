@@ -191,10 +191,12 @@ function keepCaretVisible(view) {
   }
   if (!coords) return;
   const viewport = window.visualViewport;
-  const top = viewport ? viewport.offsetTop : 0;
-  const bottom = top + (viewport ? viewport.height : window.innerHeight);
-  if (coords.bottom > bottom - 16) window.scrollBy(0, coords.bottom - (bottom - 16));
-  else if (coords.top < top + 72) window.scrollBy(0, coords.top - (top + 72));
+  const menu = document.querySelector("[data-editor-menu]")?.getBoundingClientRect();
+  const top = Math.max(viewport ? viewport.offsetTop : 0, menu?.bottom || 0);
+  const bottom = (viewport ? viewport.offsetTop : 0) + (viewport ? viewport.height : window.innerHeight);
+  const tallLine = coords.bottom - coords.top > 80;
+  if (coords.bottom > bottom - 20) window.scrollBy(0, coords.bottom - (bottom - 28));
+  else if (!tallLine && coords.top < top + 12) window.scrollBy(0, coords.top - (top + 12));
 }
 
 function movePhoto(editor, getPos, direction) {
@@ -616,12 +618,12 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
     content: unifiedFromFields(initialFields, initialDocs),
     editorProps: {
       attributes: {
-        class: "text-[17px] leading-[1.8] text-slate-900 outline-none sm:text-[18px]",
+        class: "pb-[46dvh] text-[17px] leading-[1.8] text-slate-900 outline-none sm:pb-0 sm:text-[18px]",
         lang: "ko",
       },
       handleScrollToSelection(view) {
         if (!window.matchMedia("(max-width: 767px)").matches) return false;
-        keepCaretVisible(view);
+        requestAnimationFrame(() => keepCaretVisible(view));
         return true;
       },
       transformPastedHTML(html) {
@@ -694,10 +696,15 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
       if (!window.matchMedia("(max-width: 767px)").matches) return;
       keepCaretVisible(editor.view);
     };
+    const onTyping = () => onViewport();
+    editor.on("update", onTyping);
+    editor.on("selectionUpdate", onTyping);
     const viewport = window.visualViewport;
     viewport?.addEventListener("resize", onViewport);
     viewport?.addEventListener("scroll", onViewport);
     return () => {
+      editor.off("update", onTyping);
+      editor.off("selectionUpdate", onTyping);
       viewport?.removeEventListener("resize", onViewport);
       viewport?.removeEventListener("scroll", onViewport);
     };
