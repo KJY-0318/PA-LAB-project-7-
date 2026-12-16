@@ -52,7 +52,13 @@ export function MyPage() {
         }
       })
       .catch((e) => {
-        if (!cancelled) setCommentError(e?.message || "내가 단 댓글을 불러오지 못했습니다.");
+        if (cancelled) return;
+        const text = String(e?.message || "");
+        setCommentError(
+          text.includes("list_my_comments")
+            ? "내 댓글 목록 기능이 데이터베이스에 아직 연결되지 않았습니다. Supabase SQL Editor에서 supabase/my-comments.sql 을 한 번 실행하면 이 칸에 댓글이 표시됩니다."
+            : text || "내가 단 댓글을 불러오지 못했습니다."
+        );
       })
       .finally(() => {
         if (!cancelled) setCommentsBusy(false);
