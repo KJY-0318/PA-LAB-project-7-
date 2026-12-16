@@ -202,7 +202,7 @@ export function HomePage() {
               <label className="sr-only" htmlFor="search-scope">검색 범위</label>
               <select
                 id="search-scope"
-                className="h-8 max-w-[9.5rem] shrink-0 rounded-lg bg-[#eef4fc] px-2 text-[13px] font-medium text-[#0D2B55]"
+                className="h-7 max-w-[6.4rem] shrink-0 rounded-lg bg-[#eef4fc] px-1 text-[11px] font-medium text-[#0D2B55] sm:h-8 sm:max-w-[9.5rem] sm:px-2 sm:text-[13px]"
                 value={draft.scope}
                 onChange={(e) => applyNow({ scope: e.target.value })}
               >
