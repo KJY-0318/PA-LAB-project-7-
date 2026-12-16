@@ -80,6 +80,11 @@ export async function listMyComments() {
   return payload.comments || [];
 }
 
+export async function listCommentsOnMyPosts() {
+  const payload = await rpc("list_comments_on_my_posts", { p_limit: 50 });
+  return payload.comments || [];
+}
+
 export async function listAdminComments() {
   const payload = await rpc("list_admin_comments", { p_limit: 80 });
   return payload.comments || [];

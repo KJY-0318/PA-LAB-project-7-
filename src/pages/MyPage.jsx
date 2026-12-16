@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { DeletePostButton } from "../components/DeletePostButton";
-import { listMyComments } from "../lib/commentRepo";
+import { listCommentsOnMyPosts, listMyComments } from "../lib/commentRepo";
 import { formatDate, formatDateTime } from "../lib/format";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote } from "../lib/postMedia";
 import { listMySubmissions } from "../lib/postRepo";
 import { useApp } from "../store";
 
 const FILTERS = ["전체", "검토대기", "승인", "수정 요청", "반려", "비공개"];
+const COMMENT_SETUP = "댓글 목록 기능이 데이터베이스에 아직 연결되지 않았습니다. Supabase SQL Editor에서 supabase/my-comments.sql 을 한 번 실행하면 이 칸에 댓글이 표시됩니다.";
+
+function commentLoadError(text, fallback) {
+  if (text.includes("list_my_comments") || text.includes("list_comments_on_my_posts")) return COMMENT_SETUP;
+  return text || fallback;
+}
 
 export function MyPage() {
   const { session, authReady, isAdmin, refresh } = useApp();
@@ -20,6 +26,9 @@ export function MyPage() {
   const [myComments, setMyComments] = useState([]);
   const [commentError, setCommentError] = useState("");
   const [commentsBusy, setCommentsBusy] = useState(true);
+  const [received, setReceived] = useState([]);
+  const [receivedError, setReceivedError] = useState("");
+  const [receivedBusy, setReceivedBusy] = useState(true);
 
   useEffect(() => {
     if (!authReady || !session?.userId) return undefined;
@@ -54,14 +63,32 @@ export function MyPage() {
       .catch((e) => {
         if (cancelled) return;
         const text = String(e?.message || "");
-        setCommentError(
-          text.includes("list_my_comments")
-            ? "내 댓글 목록 기능이 데이터베이스에 아직 연결되지 않았습니다. Supabase SQL Editor에서 supabase/my-comments.sql 을 한 번 실행하면 이 칸에 댓글이 표시됩니다."
-            : text || "내가 단 댓글을 불러오지 못했습니다."
-        );
+        setCommentError(commentLoadError(text, "내가 단 댓글을 불러오지 못했습니다."));
       })
       .finally(() => {
         if (!cancelled) setCommentsBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, session?.userId]);
+
+  useEffect(() => {
+    if (!authReady || !session?.userId) return undefined;
+    let cancelled = false;
+    setReceivedBusy(true);
+    listCommentsOnMyPosts()
+      .then((list) => {
+        if (!cancelled) {
+          setReceived(list);
+          setReceivedError("");
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) setReceivedError(commentLoadError(String(e?.message || ""), "내 글에 달린 댓글을 불러오지 못했습니다."));
+      })
+      .finally(() => {
+        if (!cancelled) setReceivedBusy(false);
       });
     return () => {
       cancelled = true;
@@ -159,6 +186,38 @@ export function MyPage() {
           })}
         </ul>
       )}
+      <div className="mt-10">
+        <h2 className="text-xl font-semibold text-navy-950">내 글에 달린 댓글</h2>
+        <p className="mt-2 text-sm leading-[1.65] text-slate-600">내가 게시한 글에 다른 사람이 남긴 댓글과 답글입니다. 비공개 댓글도 작성자에게는 내용이 보입니다.</p>
+        {receivedError ? <p className="mt-4 text-sm text-red-800">{receivedError}</p> : null}
+        {receivedBusy ? <p className="mt-4 text-slate-600">댓글을 불러오는 중입니다.</p> : null}
+        {!receivedBusy && !receivedError && received.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-slate-600">내 글에 달린 댓글이 없습니다.</p>
+        ) : null}
+        {!receivedBusy && received.length > 0 ? (
+          <ul className="mt-4 space-y-3">
+            {received.map((row) => (
+              <li key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  {row.post_public ? (
+                    <Link to={`/posts/${row.post_id}?view=comments`} className="text-lg font-semibold text-navy-900">{row.post_title || "게시글"}</Link>
+                  ) : (
+                    <p className="text-lg font-semibold text-navy-900">{row.post_title || "게시글"}</p>
+                  )}
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[13px] text-slate-700">
+                    {row.deleted ? "삭제됨" : row.is_private ? "비공개" : "공개"}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-slate-600">
+                  {row.author_label || "회원"} · {formatDateTime(row.created_at)}
+                  {row.parent_id ? " · 답글" : " · 댓글"}
+                </p>
+                <p className="mt-3 whitespace-pre-wrap text-base leading-[1.65] text-slate-800">{row.deleted ? "삭제된 댓글입니다." : row.body}</p>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <div className="mt-10">
         <h2 className="text-xl font-semibold text-navy-950">내가 단 댓글</h2>
         <p className="mt-2 text-sm leading-[1.65] text-slate-600">이 계정으로 작성한 댓글과 답글입니다.</p>
