@@ -131,6 +131,20 @@ export function registeredTags(post) {
   return out;
 }
 
+export function displayTags(post) {
+  const out = registeredTags(post);
+  const seen = new Set(out.map((tag) => tag.toLowerCase()));
+  if (post?.aiConsent === "미동의") return out.slice(0, 4);
+  for (const raw of post?.aiTags || []) {
+    const tag = String(raw ?? "").trim();
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+  }
+  return out.slice(0, 4);
+}
+
 export function popularTags(posts) {
   const counts = new Map();
   for (const post of posts || []) {

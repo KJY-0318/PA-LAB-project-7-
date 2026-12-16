@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { postExcerpt } from "../domain/post";
+import { displayTags } from "../domain/search";
 import { formatDate, publicDisplayAuthor } from "../lib/format";
 import { useApp } from "../store";
 import { EngagementBar } from "./EngagementBar";
@@ -12,7 +13,7 @@ export function PostCard({ post }) {
   const app = useApp();
   const [prompt, setPrompt] = useState(false);
   const locked = app.authReady && !app.session?.isCampusMember;
-  const tags = cardTags(post);
+  const tags = displayTags(post);
   const body = (
     <>
       {prompt ? <MemberPrompt returnPath={`/posts/${post.id}`} onClose={() => setPrompt(false)} /> : null}
@@ -77,21 +78,6 @@ export function PostCard({ post }) {
     </>
   );
   return body;
-}
-
-function cardTags(post) {
-  const source = Array.isArray(post.tags) ? post.tags : [];
-  const seen = new Set();
-  const out = [];
-  for (const raw of source) {
-    const tag = String(raw ?? "").trim();
-    const key = tag.toLowerCase();
-    if (!tag || seen.has(key)) continue;
-    seen.add(key);
-    out.push(tag);
-    if (out.length === 4) break;
-  }
-  return out;
 }
 
 function PreviewBody({ post }) {

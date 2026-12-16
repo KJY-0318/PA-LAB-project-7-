@@ -172,8 +172,13 @@ export async function loadPostPreviews() {
         experience_subtype: row.experience_subtype,
         created_at: row.created_at,
         short_tip: row.preview_line,
-        tags: row.tags ?? row.preview_tags ?? [],
-        ai_consent: "동의",
+        tags: row.preview_display_tags ?? row.tags ?? row.preview_tags ?? [],
+        ai_tags: row.preview_display_tags
+          ? []
+          : row.ai_consent === "동의"
+            ? (row.preview_ai_tags ?? row.ai_tags ?? [])
+            : [],
+        ai_consent: row.ai_consent === "동의" || row.ai_consent === "미동의" ? row.ai_consent : undefined,
         consent: "동의",
         review_status: "승인",
       }),

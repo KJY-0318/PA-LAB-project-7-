@@ -17,18 +17,34 @@ const CAREER_FILTERS = [
   { label: "대학원", value: "대학원 진학" },
   { label: "기타", value: "기타" },
 ];
+const ACTIVITY_FILTERS = [
+  { label: "전체", value: "" },
+  { label: "인턴", value: "인턴십" },
+  { label: "공모전", value: "공모전" },
+  { label: "대외활동", value: "대외활동" },
+  { label: "교환학생", value: "교환학생" },
+  { label: "현장실습", value: "현장실습" },
+  { label: "동아리·학회", value: "동아리 및 학회" },
+  { label: "봉사활동", value: "봉사활동" },
+  { label: "기타", value: "기타" },
+];
+const CAREER_VALUES = new Set(CAREER_FILTERS.map((item) => item.value));
+const ACTIVITY_VALUES = new Set(ACTIVITY_FILTERS.map((item) => item.value));
 
 function filtersFromParams(params) {
-  const tab = EXPERIENCE_TYPES.includes(params.get("tab")) ? params.get("tab") : "전체";
+  const tab = params.get("tab") === "학교생활경험" ? "학교생활경험" : "합격수기";
   const query = params.get("q") ?? "";
-  const careerField = params.get("field") || "";
+  const requestedField = params.get("field") || "";
+  const requestedSubtype = params.get("subtype") || "";
+  const careerField = tab === "합격수기" && CAREER_VALUES.has(requestedField) ? requestedField : "";
+  const subtype = tab === "학교생활경험" && ACTIVITY_VALUES.has(requestedSubtype) ? requestedSubtype : "";
   const tags = selectedTags(params.getAll("tag"));
   return {
     query,
     scope: "all",
     tab,
     careerField,
-    subtype: "",
+    subtype,
     tags,
     sort: resolveSort(query, params.get("sort"), SORT_IDS, tags),
     sortChosen: SORT_IDS.includes(params.get("sort")),
@@ -39,8 +55,9 @@ function paramsFromFilters(filters, sort, sortChosen) {
   const next = new URLSearchParams();
   const query = filters.query.trim();
   if (query) next.set("q", query);
-  if (filters.tab !== "전체") next.set("tab", filters.tab);
-  if (filters.careerField) next.set("field", filters.careerField);
+  if (filters.tab) next.set("tab", filters.tab);
+  if (filters.tab === "합격수기" && filters.careerField) next.set("field", filters.careerField);
+  if (filters.tab === "학교생활경험" && filters.subtype) next.set("subtype", filters.subtype);
   for (const tag of selectedTags(filters.tags)) next.append("tag", tag);
   if (sortChosen) next.set("sort", sort);
   return next;
@@ -59,13 +76,17 @@ export function HomePage() {
   }, [filters.query, filters.scope, filters.tab, filters.careerField, filters.subtype, tagKey]);
 
   function updateDraft(next) {
-    setDraft((current) => {
-      return { ...current, ...next, subtype: "" };
-    });
+    setDraft((current) => ({ ...current, ...next }));
   }
 
   function applyNow(next) {
-    const merged = { ...draft, ...next, subtype: "" };
+    const merged = { ...draft, ...next };
+    if (next.tab && next.tab !== draft.tab) {
+      merged.careerField = "";
+      merged.subtype = "";
+    }
+    if (merged.tab !== "합격수기") merged.careerField = "";
+    if (merged.tab !== "학교생활경험") merged.subtype = "";
     setDraft(merged);
     const sort = filters.sortChosen ? filters.sort : resolveSort(merged.query, null, SORT_IDS, merged.tags);
     setParams(paramsFromFilters(merged, sort, filters.sortChosen), { replace: true });
@@ -92,13 +113,12 @@ export function HomePage() {
   }
 
   function resetAll() {
-    const empty = { query: "", scope: "all", tab: "전체", careerField: "", subtype: "", tags: [] };
+    const empty = { query: "", scope: "all", tab: "합격수기", careerField: "", subtype: "", tags: [] };
     setDraft(empty);
     setParams(new URLSearchParams(), { replace: true });
   }
 
   const publicPosts = useMemo(() => store.posts.filter(isPublicPost), [store.posts]);
-  const typeOptions = EXPERIENCE_TYPES;
   const tagPool = useMemo(() => popularTags(publicPosts).slice(0, 10), [publicPosts]);
   const results = useMemo(
     () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf, viewsOf, filters.query, filters.scope, filters.tags),
@@ -107,15 +127,17 @@ export function HomePage() {
   const draftDirty = Boolean(
     normalizeQuery(draft.query) ||
       draft.scope !== "all" ||
-      draft.tab !== "전체" ||
+      draft.tab !== "합격수기" ||
       draft.careerField ||
+      draft.subtype ||
       draft.tags.length
   );
   const dirty = draftDirty || filters.sort !== "latest" || filters.sortChosen;
   const filterChips = [
     filters.query.trim() ? `검색어: ${filters.query.trim()}` : null,
     filters.careerField ? `진로: ${CAREER_FILTERS.find((item) => item.value === filters.careerField)?.label || filters.careerField}` : null,
-    filters.tab !== "전체" ? `글 종류: ${filters.tab}` : null,
+    filters.subtype ? `활동: ${ACTIVITY_FILTERS.find((item) => item.value === filters.subtype)?.label || filters.subtype}` : null,
+    `글 종류: ${filters.tab}`,
     filters.tags.length ? `태그: ${filters.tags.map((tag) => `#${tag}`).join(" ")}` : null,
   ].filter(Boolean);
 
@@ -170,44 +192,6 @@ export function HomePage() {
                 />
               </div>
             </div>
-            <div className="mt-4">
-              <p className="text-[13px] font-semibold text-[#0D2B55]">진로 분야</p>
-              <div className="mt-2 flex flex-nowrap gap-2 overflow-x-auto pb-1">
-                {CAREER_FILTERS.map((field) => {
-                  const selected = draft.careerField === field.value;
-                  return (
-                    <button
-                      key={field.label}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => applyNow({ careerField: field.value })}
-                      className={`h-7 shrink-0 rounded-lg px-3 text-[14px] ${selected ? "bg-[#0D2B55] text-white" : "bg-[#eef4fc] text-[#0D2B55]"}`}
-                    >
-                      {field.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="mt-4 border-t border-[#d5e2f2] pt-4">
-              <p className="text-[13px] font-semibold text-[#0D2B55]">경험 유형</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {["전체", ...typeOptions].map((type) => {
-                  const selected = draft.tab === type;
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => applyNow({ tab: type })}
-                      className={`rounded-full px-3 py-0.5 text-[14px] ${selected ? "bg-[#559CFF] text-white" : "bg-white text-[#183153] ring-1 ring-[#b9d4f5]"}`}
-                    >
-                      {type}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
             {tagPool.length ? (
               <div className="mt-4 border-t border-[#d5e2f2] pt-4">
                 <p className="text-[13px] font-semibold text-[#0D2B55]">인기 태그</p>
@@ -243,6 +227,43 @@ export function HomePage() {
               </button>
             </div>
           </form>
+        </div>
+      </section>
+      <section className="mx-auto box-border max-w-[1400px] px-4 py-6 md:px-6 lg:px-12">
+        <h2 className="text-xl font-semibold text-navy-900">둘러보기</h2>
+        <div className="mt-3 flex gap-2" role="tablist" aria-label="둘러보기">
+          {EXPERIENCE_TYPES.map((type) => {
+            const selected = draft.tab === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => applyNow({ tab: type })}
+                className={`h-9 rounded-lg px-4 text-[15px] ${selected ? "bg-[#0D2B55] text-white" : "bg-[#eef4fc] text-[#0D2B55]"}`}
+              >
+                {type}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {(draft.tab === "학교생활경험" ? ACTIVITY_FILTERS : CAREER_FILTERS).map((item) => {
+            const selected = draft.tab === "학교생활경험" ? draft.subtype === item.value : draft.careerField === item.value;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => applyNow(draft.tab === "학교생활경험" ? { subtype: item.value } : { careerField: item.value })}
+                className={`flex items-center justify-between rounded-xl border bg-white px-4 py-3 text-left text-[15px] text-[#183153] transition hover:border-[#0D2B55] hover:bg-[#f4f8fd] ${selected ? "border-[#0D2B55] bg-[#eef4fc] font-semibold text-[#0D2B55]" : "border-slate-200"}`}
+              >
+                <span>{item.label}</span>
+                <span aria-hidden="true" className="text-lg text-[#0D2B55]">›</span>
+              </button>
+            );
+          })}
         </div>
       </section>
       <section id="experience-results" className="mx-auto box-border max-w-[1400px] scroll-mt-4 space-y-5 border-t border-slate-200 px-4 py-6 md:px-6 lg:px-12">
