@@ -301,7 +301,7 @@ export function HomePage() {
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           <p className="text-base font-semibold text-navy-900">검색 결과 {results.length}건</p>
           <p className="mt-1 text-sm leading-[1.65] text-slate-600">
-            {filterChips.length ? filterChips.join(" · ") : "검색어와 필터 없이 전체 공개 게시글을 보여 줍니다."}
+            {filterChips.length ? filterChips.join(" · ") : "검색어와 필터 없이 가천대학교 인증 구성원에게 공개된 게시글을 보여 줍니다."}
           </p>
         </div>
         {results.length === 0 ? (

@@ -184,7 +184,7 @@ export function AdminPage() {
       <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
         <p className="text-sm font-medium text-navy-900">테스트 모드 {runtimeConfig?.testMode ? "켜짐" : "꺼짐"}</p>
         <p className="mt-1 text-sm leading-[1.6] text-slate-600">
-          켜면 게스트 계정 생성과 게스트 글 등록이 허용됩니다. 꺼도 기존 게스트 계정·게시글은 삭제되지 않으며, 학교 계정 등록과 비로그인 열람은 유지됩니다.
+          게스트 체험과 비로그인 열람은 더 이상 제공하지 않습니다. 이 스위치는 기존 설정을 바꿀 뿐이며, 기존 계정과 게시글은 삭제되지 않습니다.
         </p>
         <button
           type="button"
@@ -194,7 +194,7 @@ export function AdminPage() {
             setMsg("");
             try {
               const on = await setTestMode(!runtimeConfig?.testMode);
-              setMsg(on ? "테스트 모드를 켰습니다." : "테스트 모드를 껐습니다. 신규 게스트 생성과 게스트 글 등록이 차단됩니다.");
+              setMsg(on ? "테스트 모드 값을 켰습니다. 게스트 열람은 열리지 않습니다." : "테스트 모드 값을 껐습니다.");
             } catch (e) {
               setMsg(e?.message || "테스트 모드를 변경하지 못했습니다.");
             } finally {

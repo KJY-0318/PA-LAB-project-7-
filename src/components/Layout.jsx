@@ -8,23 +8,29 @@ const navClass = ({ isActive }) =>
   }`;
 
 export function Layout() {
-  const { isAdmin, isGuest, session, signOut, store, authReady } = useApp();
+  const { isAdmin, session, signOut, store, authReady } = useApp();
+  const canUse = Boolean(session?.isCampusMember);
   const navigate = useNavigate();
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto box-border flex min-h-[90px] max-w-[1400px] items-center justify-between gap-3 px-4 py-2 md:px-6 lg:px-12">
-          <Link to="/" className="flex shrink-0 items-center" aria-label="잇고 메인페이지">
+          <Link to="/" className="flex shrink-0 items-center gap-3" aria-label="잇고 메인페이지">
+            <img src="/gachon-logo.jpg" alt="가천대학교" className="h-8 w-auto max-w-[140px] object-contain sm:h-9 sm:max-w-[168px]" />
             <img src="/itgo-logo.png" alt="잇고 ITGO" className="h-auto w-[96px] md:w-[116px]" />
           </Link>
           <nav className="flex min-w-0 flex-wrap items-center justify-end gap-x-0.5 gap-y-1">
-            <NavLink to="/register" className={navClass}>
-              경험정보 등록하기
-            </NavLink>
-            <NavLink to="/saved" className={navClass}>
-              저장한 글
-            </NavLink>
+            {canUse ? (
+              <>
+                <NavLink to="/register" className={navClass}>
+                  경험정보 등록하기
+                </NavLink>
+                <NavLink to="/saved" className={navClass}>
+                  저장한 글
+                </NavLink>
+              </>
+            ) : null}
             {!authReady ? (
               <span className="px-3 py-2 text-[15px] font-semibold text-[#0D2B55]">확인 중</span>
             ) : isAdmin ? (
@@ -47,9 +53,8 @@ export function Layout() {
                   로그아웃
                 </button>
               </>
-            ) : session?.userId ? (
+            ) : session?.userId && canUse ? (
               <>
-                {isGuest ? <span className="px-2 text-[13px] font-semibold text-[#0D2B55]">게스트</span> : null}
                 <NavLink to="/mypage" className={navClass}>
                   마이페이지
                 </NavLink>
@@ -79,14 +84,18 @@ export function Layout() {
         {session?.profileWarning ? (
           <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm text-amber-950">{session.profileWarning}</div>
         ) : null}
-        <Outlet />
+        {!authReady ? (
+          <section className="mx-auto max-w-lg px-4 py-16 text-center text-base text-slate-600">로그인 상태를 확인하는 중입니다.</section>
+        ) : (
+          <Outlet />
+        )}
       </main>
       <footer className="mt-auto border-t border-slate-200 bg-white">
         <div className="mx-auto box-border max-w-[1400px] px-4 py-8 text-[15px] leading-[1.65] text-slate-600 md:px-6 lg:px-12">
           <p className="font-medium text-navy-900">가천대학교 행정학과 P-실무프로젝트 7조 프로토타입</p>
           <p className="mt-2 leading-[1.65]">
-            본 사이트는 수업 과제로 제작된 경험정보 통합 플랫폼입니다. 가천대학교 공식 홈페이지가 아닙니다. 공개 승인 글은
-            데이터베이스에서 불러오며, 좋아요와 북마크는 이 브라우저에만 저장됩니다.
+            본 사이트는 수업 과제로 제작된 가천대학교 구성원 전용 경험정보 플랫폼입니다. 가천대학교 공식 홈페이지나 공식 운영
+            서비스가 아닙니다. 관리자 승인 후 학내 구성원에게 공개된 글만 인증 사용자에게 보이며, 북마크는 이 브라우저에만 저장됩니다.
           </p>
         </div>
       </footer>

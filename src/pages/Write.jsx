@@ -565,19 +565,12 @@ export function WritePage() {
       <section className="mx-auto max-w-lg px-4 py-12">
         <h1 className="text-2xl font-bold text-navy-950">경험정보 등록</h1>
         <p className="mt-3 text-base leading-[1.65] text-slate-600">
-          {session?.isGuest
-            ? "테스트 모드가 꺼져 있어 게스트는 새 글을 등록할 수 없습니다. 가천대학교 계정으로 로그인해 주세요."
-            : "경험정보를 등록하려면 가천대학교 계정으로 로그인해야 합니다."}
+          경험정보를 등록하려면 가천대학교 구성원 인증이 필요합니다.
         </p>
         <div className="mt-6 flex flex-col gap-3">
           <Link to="/login" state={{ from: "/register" }} className="rounded-lg bg-navy-900 px-4 py-2.5 text-center text-[15px] text-white">
             학교 계정으로 로그인
           </Link>
-          {runtimeConfig?.testMode && !session?.userId ? (
-            <Link to="/login" state={{ from: "/register" }} className="rounded-lg border border-slate-300 px-4 py-2.5 text-center text-[15px] text-navy-900">
-              회원가입 없이 체험하기
-            </Link>
-          ) : null}
         </div>
       </section>
     );
@@ -590,11 +583,9 @@ export function WritePage() {
   return (
     <section className="mx-auto max-w-3xl px-4 py-8">
       <p className="text-sm leading-[1.6] text-slate-600">
-        {session?.isGuest
-          ? "게스트로 등록합니다. 로그아웃하거나 브라우저 데이터를 삭제하면 이 게스트 계정과 작성한 글에 다시 접근하지 못할 수 있습니다. 학번·연락처는 받지 않습니다."
-          : editId
-            ? "본인 글만 수정할 수 있습니다. 취소하면 저장되지 않습니다."
-            : "가천대학교 계정으로 글을 등록합니다. 검토 상태는 마이페이지에서 확인할 수 있습니다."}
+        {editId
+          ? "본인 글만 수정할 수 있습니다. 취소하면 저장되지 않습니다."
+          : "가천대학교 인증 구성원에게 공개될 글을 등록합니다. 관리자 승인 후 학내 구성원에게 공개되며, 검토 상태는 마이페이지에서 확인할 수 있습니다."}
       </p>
       <h1 className="mt-2 text-2xl font-bold text-navy-950">{editId ? "경험정보 수정" : "경험정보 등록"}</h1>
       <form className="mt-6 space-y-5" onSubmit={submit}>
@@ -732,8 +723,8 @@ export function WritePage() {
             title="개인정보 수집·이용 동의"
             required
             detail={[
-              "잇고(ITGO)는 회원 계정 관리, 작성자 확인, 경험정보 등록 및 게시물 관리, 서비스 이용 관련 안내와 문의 응대를 위해 개인정보를 수집·이용합니다.",
-              "수집 항목: 계정 식별정보, 이메일 주소, 닉네임, 게시물 작성 및 수정 이력 등 실제 서비스 운영에 필요한 정보",
+              "잇고(ITGO)는 회원 계정 관리, 가천대학교 구성원 확인, 경험정보 등록 및 게시물 관리, 서비스 이용 관련 안내와 문의 응대를 위해 개인정보를 수집·이용합니다.",
+              "수집 항목: 계정 식별정보, 로그인 이메일, 구성원 확인용 학교 이메일, 닉네임, 게시물 작성 및 수정 이력 등 서비스 운영에 필요한 최소 정보. 학교 이메일은 다른 사용자에게 공개하지 않습니다.",
               "보유 및 이용 기간: 회원 탈퇴 시까지 보유하며, 관계 법령에 따라 보존이 필요한 경우 해당 법령에서 정한 기간 동안 별도 보관합니다.",
               "※ 동의를 거부할 권리가 있으며, 필수 항목에 동의하지 않을 경우 회원가입 및 경험정보 등록 서비스를 이용할 수 없습니다.",
             ]}
@@ -750,9 +741,9 @@ export function WritePage() {
             title="경험정보 게시·공개 및 이용 동의"
             required={!editId}
             detail={[
-              "작성자가 등록한 경험정보, 사진 및 첨부파일을 관리자 검토·승인 후 잇고 서비스 내 다른 이용자에게 공개하는 것에 동의합니다.",
+              "작성자가 등록한 경험정보, 사진 및 첨부파일을 관리자 검토·승인 후 가천대학교 인증 구성원에게 공개하는 것에 동의합니다.",
               "공개 항목: 경험정보 제목, 본문, 사진, 첨부파일 및 게시물에 포함된 정보",
-              "공개 범위: 비회원 포함 전체 이용자에게 공개됩니다.",
+              "공개 범위: 가천대학교 인증 사용자만 열람 가능합니다.",
               "이용 목적: 경험정보의 게시, 저장, 검색, 분류, 열람 및 서비스 운영",
               "게시물의 저작권은 작성자에게 있으며, 잇고는 서비스 제공 및 운영에 필요한 범위에서 게시물을 이용합니다. 서비스 외부 홍보 등에 활용할 경우 별도의 동의를 받습니다.",
               "※ 동의를 거부할 경우 경험정보를 공개 게시물로 등록할 수 없습니다. 단, 기본적인 서비스 열람에는 불이익이 없습니다.",

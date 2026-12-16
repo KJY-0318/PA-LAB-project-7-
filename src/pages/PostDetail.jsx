@@ -17,6 +17,7 @@ import { galleryWithoutPlacedPhotos, sectionVisible, storedSection } from "../do
 import { parseSummaryItem } from "../domain/aiSummary";
 import { formatDate, publicDisplayAuthor } from "../lib/format";
 import { useApp } from "../store";
+import { MemberPrompt } from "../components/MemberPrompt";
 
 const SUMMARY_ICON_PATHS = {
   "book-open": ["M12 7v14", "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"],
@@ -94,7 +95,7 @@ export function PostDetailPage() {
   const lastViewAttempt = useRef(null);
 
   useEffect(() => {
-    if (!post || !isPublicPost(post)) return undefined;
+    if (!app.session?.isCampusMember || !post || !isPublicPost(post)) return undefined;
     return watchPostMedia(
       post.id,
       null,
@@ -110,16 +111,20 @@ export function PostDetailPage() {
         setPhotoState((current) => (current === "ready" ? "ready" : "error"));
       },
     );
-  }, [post?.id]);
+  }, [post?.id, app.session?.isCampusMember]);
 
   useEffect(() => {
     if (lastViewAttempt.current?.postId !== id) lastViewAttempt.current = { postId: id, requestId: "" };
-    if (lastViewAttempt.current.requestId || !post) return;
+    if (!app.session?.isCampusMember || lastViewAttempt.current.requestId || !post) return;
     const attempt = beginPageViewAttempt(post, null);
     if (!attempt) return;
     lastViewAttempt.current = attempt;
     app.recordView(post, { requestId: attempt.requestId });
-  }, [id, post?.id, post?.consent, post?.reviewStatus]);
+  }, [id, post?.id, post?.consent, post?.reviewStatus, app.session?.isCampusMember]);
+
+  if (app.authReady && !app.session?.isCampusMember) {
+    return <MemberPrompt returnPath={`/posts/${id}`} />;
+  }
 
   if (!post || !isPublicPost(post)) {
     return (

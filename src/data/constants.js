@@ -70,7 +70,7 @@ export const REPORT_STATUSES = ["미처리", "처리완료"];
 
 export const TAG_PRESETS = ["공무원", "공기업", "NCS", "자격증", "행정학", "현장실습", "공모전", "교환학생", "인턴십"];
 
-export const SCHOOL_DOMAINS = ["gachon.ac.kr", "gc.gachon.ac.kr"];
+export const SCHOOL_DOMAINS = ["gachon.ac.kr"];
 
 export const KEYS = {
   store: "gachon-pa-experience-v2",

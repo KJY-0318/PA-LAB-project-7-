@@ -2,7 +2,7 @@ import { KEYS } from "../data/constants";
 import { isOperationalPost, normalizePost } from "../domain/post";
 import { isUuid, rowToPost } from "./postMapper";
 import { today } from "./format";
-import { requireAdminAccess } from "./authRepo";
+import { isMemberSession, requireAdminAccess } from "./authRepo";
 import { commentCounts } from "./commentRepo";
 import { mediaCounts } from "./postMedia";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
@@ -10,6 +10,12 @@ import { readJson, writeJson } from "./storage";
 import { AI_CONSENT_VERSION, AUTHOR_PROFILE_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION, authorPublicFields, validNewConsentForm } from "../domain/consent";
 
 const listeners = new Set();
+let memberReadAbort = new AbortController();
+
+export function cancelMemberReads() {
+  memberReadAbort.abort();
+  memberReadAbort = new AbortController();
+}
 
 function richSaveError(error) {
   const text = String(error?.message || error || "");
@@ -71,7 +77,9 @@ export async function loadStore({ admin = false } = {}) {
   if (!isSupabaseConfigured()) {
     return { ...local, dbError: supabaseConfigError() };
   }
+  if (!isMemberSession()) return loadPostPreviews();
   const supabase = getSupabase();
+  const signal = memberReadAbort.signal;
   try {
     if (admin) {
       const allowed = await requireAdminAccess();
@@ -79,8 +87,8 @@ export async function loadStore({ admin = false } = {}) {
         return loadStore({ admin: false });
       }
       const [{ data: posts, error: postErr }, reportRes] = await Promise.all([
-        supabase.from("posts").select("*, edit_version").order("created_at", { ascending: false }),
-        supabase.from("reports").select("*").order("created_at", { ascending: false }),
+        supabase.from("posts").select("*, edit_version").order("created_at", { ascending: false }).abortSignal(signal),
+        supabase.from("reports").select("*").order("created_at", { ascending: false }).abortSignal(signal),
       ]);
       if (postErr) throw postErr;
       const mapped = (posts ?? []).map(rowToPost).filter(isOperationalPost);
@@ -103,7 +111,8 @@ export async function loadStore({ admin = false } = {}) {
         dbReady: true,
       };
     }
-    const { data, error } = await supabase.from("public_posts").select("*").order("created_at", { ascending: false });
+    if (!isMemberSession() || signal.aborted) return loadPostPreviews();
+    const { data, error } = await supabase.from("public_posts").select("*").order("created_at", { ascending: false }).abortSignal(signal);
     if (error) throw error;
     const mapped = (data ?? []).map(rowToPost).filter(isOperationalPost);
     const [counts, comments] = await Promise.all([
@@ -124,13 +133,53 @@ export async function loadStore({ admin = false } = {}) {
       dbReady: true,
     };
   } catch (err) {
+    const text = String(err?.message || err || "");
+    if (signal.aborted || err?.name === "AbortError" || /abort/i.test(text)) {
+      return { ...local, dbError: "", dbReady: true };
+    }
+    if (!isMemberSession() || /permission denied|public_posts/i.test(text)) return loadPostPreviews();
     return {
       ...local,
-      dbError: `데이터베이스에 연결하지 못했습니다. ${err?.message ?? err}`,
-      reportsError: admin ? `신고·수정 요청을 불러오지 못했습니다. ${err?.message ?? err}` : "",
+      dbError: `데이터베이스에 연결하지 못했습니다. ${text}`,
+      reportsError: admin ? `신고·수정 요청을 불러오지 못했습니다. ${text}` : "",
       dbReady: false,
     };
   }
+}
+
+export async function loadPostPreviews() {
+  const local = { version: 2, posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: false };
+  if (!isSupabaseConfigured()) return { ...local, dbError: supabaseConfigError() };
+  const supabase = getSupabase();
+  const { data, error } = await supabase.from("post_previews").select("*").order("created_at", { ascending: false });
+  if (error) {
+    const missing = /post_previews|schema cache|does not exist/i.test(error.message || "");
+    return {
+      ...local,
+      dbError: missing
+        ? "게시글 미리보기를 아직 열지 못했습니다. 제목만 보여주는 조회를 데이터베이스에 적용해야 합니다."
+        : `데이터베이스에 연결하지 못했습니다. ${error.message}`,
+      dbReady: false,
+    };
+  }
+  const posts = (data ?? [])
+    .map((row) =>
+      rowToPost({
+        id: row.id,
+        title: row.title,
+        experience_type: row.experience_type,
+        career_field: row.career_field,
+        experience_subtype: row.experience_subtype,
+        created_at: row.created_at,
+        short_tip: row.preview_line,
+        ai_tags: row.preview_tags,
+        ai_consent: "동의",
+        consent: "동의",
+        review_status: "승인",
+      }),
+    )
+    .filter(isOperationalPost);
+  return { ...local, posts, dbError: "", dbReady: true };
 }
 
 export async function submitExperience(form) {

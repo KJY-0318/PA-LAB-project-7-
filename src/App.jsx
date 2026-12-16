@@ -10,7 +10,7 @@ import { HomePage } from "./pages/Home";
 import { InviteAcceptPage } from "./pages/InviteAccept";
 import { LoginPage } from "./pages/Login";
 import { acceptStoredInvite, peekInviteToken } from "./lib/adminTeam";
-import { consumeAuthCallbackPending } from "./lib/authRepo";
+import { consumeAuthCallbackPending, consumeReturnPath } from "./lib/authRepo";
 import { useApp } from "./store";
 import { MyPage } from "./pages/MyPage";
 import { SavedPage } from "./pages/Saved";
@@ -52,6 +52,11 @@ function PostLoginRedirect() {
     if (!authReady) return;
     if (peekInviteToken()) return;
     if (!consumeAuthCallbackPending()) return;
+    const back = consumeReturnPath();
+    if (session?.isCampusMember && back) {
+      navigate(back, { replace: true });
+      return;
+    }
     if (session?.role === "admin") navigate("/admin", { replace: true });
   }, [authReady, session, navigate]);
 

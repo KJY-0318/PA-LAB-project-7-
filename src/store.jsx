@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { isPublicPost } from "./domain/post";
 import {
   getRuntimeConfig,
@@ -24,7 +24,7 @@ import {
   userBookmarks,
 } from "./lib/engagementRepo";
 import { isUuid } from "./lib/postMapper";
-import { addRemoteReport, decidePostRevision, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReportStatus, updateReview } from "./lib/postRepo";
+import { addRemoteReport, cancelMemberReads, decidePostRevision, loadPostPreviews, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReportStatus, updateReview } from "./lib/postRepo";
 
 const Ctx = createContext(null);
 
@@ -34,16 +34,41 @@ export function StoreProvider({ children }) {
   const [authReady, setAuthReady] = useState(false);
   const [runtimeConfig, setRuntimeConfig] = useState(() => getRuntimeConfig());
   const [engagement, setEngagement] = useState(() => loadEngagement());
+  const refreshGen = useRef(0);
+  const signedOut = useRef(false);
 
   async function refresh(admin = session?.role === "admin") {
+    if (signedOut.current || !getSession()?.isCampusMember) return;
+    const gen = ++refreshGen.current;
     const next = await loadStore({ admin });
+    if (signedOut.current || gen !== refreshGen.current || !getSession()?.isCampusMember) return;
     setStore(next);
     try {
       const ids = await listPublicLikesRemote(getViewerId());
+      if (signedOut.current || gen !== refreshGen.current || !getSession()?.isCampusMember) return;
       replaceLocalLikes(getViewerId(), ids);
     } catch {
       /* RPC 미적용 시 로컬 상태 유지 */
     }
+  }
+
+  function clearDbError() {
+    setStore((cur) => (cur.dbError || cur.reportsError ? { ...cur, dbError: "", reportsError: "" } : cur));
+  }
+
+  async function showPreviews() {
+    const gen = ++refreshGen.current;
+    clearDbError();
+    const next = await loadPostPreviews();
+    if (gen !== refreshGen.current || getSession()?.isCampusMember) return;
+    setStore({
+      posts: next.posts || [],
+      reports: [],
+      revisions: [],
+      dbError: next.dbReady ? "" : next.dbError || "",
+      reportsError: "",
+      dbReady: Boolean(next.dbReady),
+    });
   }
 
   function patchPostStats(postId, stats) {
@@ -76,10 +101,16 @@ export function StoreProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    refresh(session?.role === "admin");
-  }, [session?.role]);
-
-  useEffect(() => subscribeStore(() => refresh(session?.role === "admin")), [session?.role]);
+    if (!authReady) return undefined;
+    const allowed = Boolean(session?.userId && session.isCampusMember);
+    if (!allowed) {
+      showPreviews();
+      return undefined;
+    }
+    signedOut.current = false;
+    refresh(session.role === "admin");
+    return subscribeStore(() => refresh(session.role === "admin"));
+  }, [authReady, session?.userId, session?.role, session?.isCampusMember]);
   useEffect(() => subscribeEngagement(() => setEngagement(loadEngagement())), []);
 
   const value = useMemo(() => {
@@ -98,10 +129,7 @@ export function StoreProvider({ children }) {
       isAdmin: isAdminSession(session),
       isGuest: Boolean(session?.isGuest),
       isSchoolMember: Boolean(session?.isSchoolMember),
-      canSubmit: Boolean(
-        session?.userId &&
-          (isAdminSession(session) || session.isSchoolMember || (session.isGuest && runtimeConfig.testMode))
-      ),
+      canSubmit: Boolean(session?.userId && session.isCampusMember),
       verifyAdmin: requireAdminAccess,
       async reloadRuntimeConfig() {
         const next = await loadRuntimeConfig();
@@ -115,10 +143,13 @@ export function StoreProvider({ children }) {
       },
       viewerId,
       async signOut() {
+        signedOut.current = true;
+        refreshGen.current += 1;
+        cancelMemberReads();
+        setStore({ posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: false });
         await authSignOut();
         setSession(null);
-        const next = await loadStore({ admin: false });
-        setStore(next);
+        await showPreviews();
       },
       likesOf,
       viewsOf,

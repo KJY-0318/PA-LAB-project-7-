@@ -336,9 +336,7 @@ export function CommentSection({ postId, highlightId = "", onCount }) {
         />
       ) : (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm leading-[1.6] text-slate-700">
-          {app.session?.userId
-            ? "테스트 모드가 꺼져 있어 게스트는 댓글을 작성할 수 없습니다."
-            : "로그인 후 댓글을 작성할 수 있습니다."}{" "}
+          가천대학교 구성원 인증 후 댓글을 작성할 수 있습니다.{" "}
           {!app.session?.userId ? (
             <Link to="/login" state={{ from: `/posts/${postId}` }} className="text-accent-600">
               로그인

@@ -58,14 +58,9 @@ export function MyPage() {
     <section className="mx-auto max-w-3xl px-4 py-8">
       <h1 className="text-2xl font-bold text-navy-950">마이페이지</h1>
       <p className="mt-2 text-base leading-[1.65] text-slate-600">
-        {session.isGuest ? "게스트 계정" : isAdmin ? "관리자 계정" : "가천대학교 인증 회원"} · 이 계정으로 등록한 글만 보입니다.
+        {isAdmin ? "관리자 계정" : "가천대학교 인증 회원"} · 이 계정으로 등록한 글만 보입니다.
         {isAdmin ? " 전체 게시글 검토는 관리자 페이지에서 합니다." : ""}
       </p>
-      {session.isGuest ? (
-        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm leading-[1.6] text-amber-950">
-          로그아웃하거나 브라우저 데이터를 삭제하면 이 게스트 계정에 다시 접근하지 못할 수 있습니다.
-        </p>
-      ) : null}
       {notice ? <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-navy-900">{notice}</p> : null}
       {error ? <p className="mt-4 text-sm text-red-800">{error}</p> : null}
       <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">

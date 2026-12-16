@@ -5,7 +5,7 @@ import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supaba
 
 const CALLBACK_ERROR_KEY = "pa-auth-callback-error";
 const CALLBACK_PENDING_KEY = "pa-auth-callback-pending";
-
+const RETURN_PATH_KEY = "pa-return-path";
 const listeners = new Set();
 let cached = null;
 let listening = false;
@@ -16,13 +16,6 @@ export class AuthError extends Error {
     super(message);
     this.name = "AuthError";
   }
-}
-
-function schoolEmail(email, domains = runtimeConfig.schoolDomains) {
-  const v = String(email || "").trim().toLowerCase();
-  const at = v.lastIndexOf("@");
-  if (at < 1) return false;
-  return (domains || SCHOOL_DOMAINS).includes(v.slice(at + 1));
 }
 
 function emit() {
@@ -118,11 +111,26 @@ export async function prepareAuthCallback() {
   replaceAuthLanding(failed);
 }
 
+function isGachonGoogleUser(user) {
+  if (!user || user.is_anonymous || !user.email_confirmed_at) return false;
+  const email = String(user.email || "").trim().toLowerCase();
+  if (!email.endsWith("@gachon.ac.kr")) return false;
+  const identities = Array.isArray(user.identities) ? user.identities : [];
+  const google = identities.filter((item) => String(item?.provider || "").toLowerCase() === "google");
+  if (!google.length) return false;
+  return google.some((item) => {
+    const data = item.identity_data || {};
+    const identityEmail = String(data.email || "").trim().toLowerCase();
+    return identityEmail === email && identityEmail.endsWith("@gachon.ac.kr") && data.email_verified === true;
+  });
+}
+
 function baseSession(user, profile) {
   const isAnonymous = Boolean(user.is_anonymous);
   const provider = String(user.app_metadata?.provider || "").toLowerCase();
   const jwtEmail = user.email || "";
   const role = isAnonymous ? "guest" : profile?.role === "admin" ? "admin" : "student";
+  const isCampusMember = isGachonGoogleUser(user);
   return {
     email: jwtEmail || profile?.email || "",
     displayName: profile?.display_name || user.user_metadata?.full_name || user.user_metadata?.display_name || (isAnonymous ? "게스트" : jwtEmail),
@@ -132,7 +140,8 @@ function baseSession(user, profile) {
     userId: user.id,
     isAnonymous,
     isGuest: isAnonymous,
-    isSchoolMember: !isAnonymous && role !== "admin" && provider === "google" && schoolEmail(jwtEmail),
+    isSchoolMember: isCampusMember && role !== "admin",
+    isCampusMember,
     profileWarning: "",
   };
 }
@@ -140,7 +149,12 @@ function baseSession(user, profile) {
 async function profileSession(user) {
   const supabase = getSupabase();
   if (!supabase) return { ...baseSession(user, null), profileWarning: supabaseConfigError() };
-  const { data, error } = await supabase.from("profiles").select("role, display_name, email").eq("id", user.id).maybeSingle();
+  let { data, error } = await supabase.from("profiles").select("role, display_name, email, campus_email, campus_verified_at").eq("id", user.id).maybeSingle();
+  if (error) {
+    const again = await supabase.from("profiles").select("role, display_name, email").eq("id", user.id).maybeSingle();
+    data = again.data;
+    error = again.error;
+  }
   if (error) return { ...baseSession(user, null), profileWarning: "권한 정보를 확인하지 못했습니다. 새로고침해 주세요." };
   return baseSession(user, data);
 }
@@ -158,7 +172,26 @@ export function isAdminSession(session = cached) {
 }
 
 export function isMemberSession(session = cached) {
-  return Boolean(session?.userId && (session.role === "student" || session.role === "guest" || session.role === "admin"));
+  return Boolean(session?.userId && session?.isCampusMember);
+}
+
+async function acceptSignedInUser(user) {
+  if (!user || user.is_anonymous) {
+    const supabase = getSupabase();
+    if (supabase && user?.is_anonymous) await supabase.auth.signOut();
+    cached = null;
+    emit();
+    return null;
+  }
+  if (!isGachonGoogleUser(user)) {
+    await signOut();
+    rememberAuthError("가천대학교 공식 Google 계정(@gachon.ac.kr)만 이용할 수 있습니다. 외부 Gmail 계정으로는 로그인할 수 없습니다.");
+    return null;
+  }
+  const session = await profileSession(user);
+  cached = session;
+  emit();
+  return session;
 }
 
 export async function loadRuntimeConfig() {
@@ -198,7 +231,7 @@ export async function requireAdminAccess() {
     const session = await profileSession(user);
     cached = session;
     emit();
-    return session.role === "admin" && !session.isAnonymous && !session.profileWarning;
+    return session.role === "admin" && session.isCampusMember && !session.profileWarning;
   } catch {
     return false;
   }
@@ -230,16 +263,15 @@ export async function initAuth() {
     listening = true;
     supabase.auth.onAuthStateChange((_event, session) => {
       const user = session?.user || null;
+      const epoch = authEpoch;
       setTimeout(() => {
+        if (epoch !== authEpoch) return;
         if (!user) {
           cached = null;
           emit();
           return;
         }
-        profileSession(user).then((next) => {
-          cached = next;
-          emit();
-        });
+        acceptSignedInUser(user);
       }, 0);
     });
   }
@@ -247,7 +279,7 @@ export async function initAuth() {
   if (error || !data.session?.user) {
     cached = null;
   } else {
-    cached = await profileSession(data.session.user);
+    cached = await acceptSignedInUser(data.session.user);
   }
   const leftover = inspectAuthCallback(window.location.href);
   if (leftover.flow || leftover.error) {
@@ -261,7 +293,12 @@ export async function initAuth() {
   return cached;
 }
 
+let authEpoch = 0;
+
 export async function signOut() {
+  authEpoch += 1;
+  cached = null;
+  emit();
   const supabase = getSupabase();
   if (supabase) await supabase.auth.signOut();
   cached = null;
@@ -269,30 +306,23 @@ export async function signOut() {
   emit();
 }
 
-export async function loginAdmin(email, password) {
-  if (!isSupabaseConfigured()) throw new AuthError(supabaseConfigError());
-  await loadRuntimeConfig();
-  const c = email.trim().toLowerCase();
-  if (!schoolEmail(c)) {
-    throw new AuthError(`관리자는 학교 계정만 사용할 수 있습니다. (${runtimeConfig.schoolDomains.join(", ")})`);
+export function rememberReturnPath(path) {
+  try {
+    if (String(path || "").startsWith("/posts/")) sessionStorage.setItem(RETURN_PATH_KEY, path);
+    else sessionStorage.removeItem(RETURN_PATH_KEY);
+  } catch {
+    /* ignore */
   }
-  const supabase = getSupabase();
-  const { data, error } = await supabase.auth.signInWithPassword({ email: c, password });
-  if (error) throw new AuthError(sanitizeAuthError(error.message || "invalid login credentials"));
-  if (data.user?.is_anonymous) {
-    await supabase.auth.signOut();
-    throw new AuthError("게스트 계정으로는 관리자에 로그인할 수 없습니다.");
+}
+
+export function consumeReturnPath() {
+  try {
+    const path = sessionStorage.getItem(RETURN_PATH_KEY) || "";
+    sessionStorage.removeItem(RETURN_PATH_KEY);
+    return path.startsWith("/posts/") ? path : "";
+  } catch {
+    return "";
   }
-  const session = await profileSession(data.user);
-  if (session.profileWarning || session.role !== "admin") {
-    await supabase.auth.signOut();
-    cached = null;
-    emit();
-    throw new AuthError(session.profileWarning || "관리자 권한이 없습니다. 데이터베이스에서 역할을 확인해 주세요.");
-  }
-  cached = session;
-  emit();
-  return session;
 }
 
 export async function loginWithGoogle() {
@@ -304,29 +334,11 @@ export async function loginWithGoogle() {
       redirectTo: oauthRedirectTo(),
       queryParams: {
         prompt: "select_account",
+        hd: "gachon.ac.kr",
       },
     },
   });
   if (error) throw new AuthError(sanitizeAuthError(error.message || "Google 로그인을 시작하지 못했습니다."));
-}
-
-export async function loginAsGuest() {
-  if (!isSupabaseConfigured()) throw new AuthError(supabaseConfigError());
-  await loadRuntimeConfig();
-  if (!runtimeConfig.testMode) {
-    throw new AuthError("게스트 체험은 테스트 모드에서만 사용할 수 있습니다.");
-  }
-  const supabase = getSupabase();
-  const { data, error } = await supabase.auth.signInAnonymously();
-  if (error) {
-    const msg = error.message || "";
-    throw new AuthError(sanitizeAuthError(msg || "게스트 세션을 만들지 못했습니다."));
-  }
-  if (!data.user) throw new AuthError("게스트 세션을 만들지 못했습니다.");
-  const session = await profileSession(data.user);
-  cached = session;
-  emit();
-  return session;
 }
 
 export async function reloadCurrentSession() {
@@ -339,7 +351,7 @@ export async function reloadCurrentSession() {
     emit();
     return null;
   }
-  cached = await profileSession(user);
+  cached = await acceptSignedInUser(user);
   emit();
   return cached;
 }
