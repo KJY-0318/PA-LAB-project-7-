@@ -5,8 +5,6 @@ import { EXPERIENCE_TYPES, SORTS } from "../data/constants";
 import { isPublicPost } from "../domain/post";
 import { applyFilters, normalizeQuery, popularTags, resolveSort, searchScope, selectedTags, sortPosts } from "../domain/search";
 import { useApp } from "../store";
-import { FeedbackLink } from "../components/FeedbackLink";
-
 const SORT_IDS = SORTS.map((item) => item.id);
 const CAREER_FILTERS = [
   { label: "전체", value: "" },
@@ -295,7 +293,6 @@ export function HomePage() {
             <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
             <p className="mt-1 text-sm text-slate-600">작성자 동의 및 관리자 검토를 마친 게시물입니다.</p>
           </div>
-          <FeedbackLink />
           <label className="text-sm text-slate-600">
             정렬
             <select className="ml-2 h-10 rounded-md border border-slate-300 bg-white px-2 text-[15px]" value={filters.sort} onChange={(e) => chooseSort(e.target.value)}>
