@@ -86,8 +86,9 @@ function ScrollManager() {
     const postId = PUBLIC_POST.exec(path)?.[1];
     const prevPostId = PUBLIC_POST.exec(prev)?.[1];
 
+    const toComments = new URLSearchParams(location.search).get("view") === "comments";
     if (postId) {
-      if (postId !== prevPostId && location.state?.scrollTo !== "comments") scrollWindow(0);
+      if (postId !== prevPostId && !toComments) scrollWindow(0);
     } else if (prevPostId) {
       const saved = positions.current.get(path + location.search);
       if (typeof saved === "number") scrollWindow(saved);

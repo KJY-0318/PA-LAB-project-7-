@@ -93,18 +93,15 @@ export function PostDetailPage() {
   const [photoError, setPhotoError] = useState("");
   const lastViewAttempt = useRef(null);
 
+  const toComments = new URLSearchParams(location.search).get("view") === "comments";
   useLayoutEffect(() => {
-    if (location.state?.scrollTo !== "comments") return undefined;
-    const jump = () => {
-      const node = document.getElementById("comments");
-      if (!node) return;
-      const top = node.getBoundingClientRect().top + window.scrollY - 16;
-      window.scrollTo(0, top);
-    };
-    jump();
-    const frame = requestAnimationFrame(jump);
-    return () => cancelAnimationFrame(frame);
-  }, [location.state, post?.id]);
+    if (!toComments) return undefined;
+    const node = document.getElementById("comments");
+    if (!node) return undefined;
+    const top = node.getBoundingClientRect().top + window.scrollY - 16;
+    window.scrollTo(0, Math.max(0, top));
+    return undefined;
+  }, [toComments, post?.id, photoState]);
 
   useEffect(() => {
     if (!app.session?.isCampusMember || !post || !isPublicPost(post)) return undefined;
@@ -192,7 +189,12 @@ export function PostDetailPage() {
             bookmarked={app.bookmarked(post.id)}
             onLike={() => app.toggleLike(post.id)}
             onBookmark={() => app.toggleBookmark(post.id)}
-            onOpenComments={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onOpenComments={() => {
+              const node = document.getElementById("comments");
+              if (!node) return;
+              const top = node.getBoundingClientRect().top + window.scrollY - 16;
+              window.scrollTo(0, Math.max(0, top));
+            }}
           />
         </div>
       </header>

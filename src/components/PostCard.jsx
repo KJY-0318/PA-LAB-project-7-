@@ -67,7 +67,7 @@ export function PostCard({ post }) {
           views={app.viewsOf(post)}
           likes={app.likesOf(post.id)}
           comments={post.commentCount || 0}
-          commentTo={{ pathname: `/posts/${post.id}`, state: { fromSearch: location.search, scrollTo: "comments" } }}
+          commentTo={{ pathname: `/posts/${post.id}`, search: "?view=comments", state: { fromSearch: location.search } }}
           liked={app.liked(post.id)}
           bookmarked={app.bookmarked(post.id)}
           onLike={() => app.toggleLike(post.id)}
