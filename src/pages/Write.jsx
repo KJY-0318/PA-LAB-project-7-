@@ -554,12 +554,12 @@ export function WritePage() {
     let photoList = photos;
     let result = { id: draftId };
     if (!draftId) {
-      const { contentDoc, preparationDoc, difficultiesDoc, adviceDoc, ...textForm } = form;
+      const { contentDoc, preparationDoc, difficultiesDoc, adviceDoc, ...textForm } = savingForm;
       result = await submitExperience({
         ...textForm,
         shortTip: "",
         relatedCourses: [],
-        aiSummary: buildSummary(form),
+        aiSummary: buildSummary(savingForm),
       });
       setDraftId(result.id);
     }
