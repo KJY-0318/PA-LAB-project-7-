@@ -17,7 +17,7 @@ function titleText(post) {
 }
 
 function bodyParts(post) {
-  return [post?.content, post?.preparationProcess, post?.difficulties, post?.adviceToJuniors];
+  return [post?.content, post?.shortTip, post?.preparationProcess, post?.difficulties, post?.adviceToJuniors];
 }
 
 function includesQuery(value, query) {

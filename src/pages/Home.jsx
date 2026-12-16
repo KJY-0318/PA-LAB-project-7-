@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { PostCard } from "../components/PostCard";
 import { EXPERIENCE_TYPES, SORTS } from "../data/constants";
 import { isPublicPost } from "../domain/post";
-import { applyFilters, normalizeQuery, popularTags, resolveSort, selectedTags, sortPosts } from "../domain/search";
+import { applyFilters, normalizeQuery, popularTags, resolveSort, searchScope, selectedTags, sortPosts } from "../domain/search";
 import { useApp } from "../store";
 import { FeedbackLink } from "../components/FeedbackLink";
 
@@ -42,7 +42,7 @@ function filtersFromParams(params) {
   const tags = selectedTags(params.getAll("tag"));
   return {
     query,
-    scope: "all",
+    scope: searchScope(params.get("scope")),
     tab,
     careerField,
     subtype,
@@ -56,6 +56,7 @@ function paramsFromFilters(filters, sort, sortChosen) {
   const next = new URLSearchParams();
   const query = filters.query.trim();
   if (query) next.set("q", query);
+  if (filters.scope && filters.scope !== "all") next.set("scope", filters.scope);
   if (filters.tab && filters.tab !== "전체") next.set("tab", filters.tab);
   if (filters.tab === "합격수기" && filters.careerField) next.set("field", filters.careerField);
   if (filters.tab === "학교생활경험" && filters.subtype) next.set("subtype", filters.subtype);
@@ -128,6 +129,7 @@ export function HomePage() {
   const draftDirty = Boolean(
     normalizeQuery(draft.query) ||
       draft.scope !== "all" ||
+      draft.scope !== "all" ||
       draft.tab !== "전체" ||
       draft.careerField ||
       draft.subtype ||
@@ -178,8 +180,18 @@ export function HomePage() {
             <label className="sr-only" htmlFor="experience-search">
               경험정보 검색
             </label>
-            <div className="flex h-12 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
-              <span className="shrink-0 text-[15px] font-bold tracking-tight text-[#0D2B55]">ITGO 잇고</span>
+            <div className="flex h-12 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white pl-2 pr-1.5">
+              <label className="sr-only" htmlFor="search-scope">검색 범위</label>
+              <select
+                id="search-scope"
+                className="h-8 max-w-[9.5rem] shrink-0 rounded-lg bg-[#eef4fc] px-2 text-[13px] font-medium text-[#0D2B55]"
+                value={draft.scope}
+                onChange={(e) => applyNow({ scope: e.target.value })}
+              >
+                <option value="all">게시물+제목</option>
+                <option value="body">게시물</option>
+                <option value="title">제목</option>
+              </select>
               <input
                 id="experience-search"
                 value={draft.query}
@@ -194,7 +206,7 @@ export function HomePage() {
                 </svg>
               </button>
             </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className={`mt-2.5 grid grid-cols-1 gap-2 ${draft.tab === "전체" ? "" : "sm:grid-cols-2"}`}>
               <label className="relative block">
                 <span className="sr-only">정보 유형</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D2B55]">
@@ -212,24 +224,24 @@ export function HomePage() {
                 </select>
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
+              {draft.tab === "전체" ? (
+                <p className="self-center text-[13px] leading-5 text-slate-500">합격수기나 학교생활경험을 고르면, 진로나 활동을 이어서 고를 수 있어요.</p>
+              ) : (
               <label className="relative block">
                 <span className="sr-only">{draft.tab === "학교생활경험" ? "활동 유형" : "진로 분야"}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D2B55]">
-                  <path fill="none" stroke="currentColor" strokeWidth="1.8" d="M4 8h16v11H4zM8 8V6a4 4 0 0 1 8 0v2" />
-                </svg>
                 <select
-                  className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[15px] font-medium text-[#0D2B55] disabled:bg-slate-50 disabled:text-slate-400"
-                  value={draft.tab === "학교생활경험" ? draft.subtype : draft.tab === "합격수기" ? draft.careerField : ""}
-                  disabled={draft.tab === "전체"}
+                  className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-[15px] font-medium text-[#0D2B55]"
+                  value={draft.tab === "학교생활경험" ? draft.subtype : draft.careerField}
                   onChange={(e) => applyNow(draft.tab === "학교생활경험" ? { subtype: e.target.value } : { careerField: e.target.value })}
                 >
-                  <option value="">{draft.tab === "학교생활경험" ? "활동 유형 선택" : "진로 분야 선택"}</option>
+                  <option value="">{draft.tab === "학교생활경험" ? "어떤 활동인지 골라 보세요" : "보고 싶은 진로를 골라 보세요"}</option>
                   {(draft.tab === "학교생활경험" ? ACTIVITY_FILTERS : CAREER_FILTERS).filter((item) => item.value).map((item) => (
                     <option key={item.label} value={item.value}>{item.label}</option>
                   ))}
                 </select>
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
+              )}
             </div>
             {tagPool.length ? (
               <div className="mt-4 border-t border-[#d5e2f2] pt-4">
