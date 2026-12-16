@@ -181,7 +181,7 @@ export function HomePage() {
           <img
             src="/images/law-college-hero.png"
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-[center_30%] sm:object-[center_40%]"
+            className="absolute inset-0 h-full w-full object-contain object-center"
             onError={() => setHeroReady(false)}
           />
         ) : null}
