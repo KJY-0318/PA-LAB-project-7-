@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CAREER_FIELDS, EXPERIENCE_TYPES, PERIODS, VISIBILITY_OPTIONS } from "../data/constants";
+import { EXPERIENCE_TYPES, PERIODS, VISIBILITY_OPTIONS } from "../data/constants";
 import { authorPublicFields, validNewConsentForm } from "../domain/consent";
-import { buildSummary, subtypesFor } from "../domain/post";
+import { buildSummary } from "../domain/post";
 import { deleteDraft, draftKey, readDraft, writeDraft } from "../lib/draftStore";
 import { publicDisplayAuthor } from "../lib/format";
 import { RichTextEditor } from "../components/RichTextEditor";
@@ -17,6 +17,29 @@ import { isSupabaseConfigured } from "../lib/supabaseClient";
 import { useApp } from "../store";
 
 const field = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-accent-500";
+const CAREER_CHOICES = [
+  { label: "공무원", value: "공무원" },
+  { label: "공기업", value: "공기업" },
+  { label: "사기업", value: "사기업" },
+  { label: "전문직", value: "전문직" },
+  { label: "대학원", value: "대학원 진학" },
+  { label: "기타", value: "기타" },
+];
+const ACTIVITY_CHOICES = [
+  { label: "인턴", value: "인턴십" },
+  { label: "공모전", value: "공모전" },
+  { label: "대외활동", value: "대외활동" },
+  { label: "교환학생", value: "교환학생" },
+  { label: "현장실습", value: "현장실습" },
+  { label: "동아리·학회", value: "동아리 및 학회" },
+  { label: "봉사활동", value: "봉사활동" },
+  { label: "기타", value: "기타" },
+];
+
+function withStoredChoice(choices, value) {
+  if (!value || choices.some((item) => item.value === value)) return choices;
+  return [{ label: value, value }, ...choices];
+}
 
 function ConsentItem({ index, title, required = false, detail, children }) {
   const [open, setOpen] = useState(false);
@@ -91,8 +114,8 @@ export function WritePage() {
       setForm({
         title: "",
         experienceType: "합격수기",
-        careerField: "공무원",
-        experienceSubtype: "기타",
+        careerField: "",
+        experienceSubtype: "",
         preparationPeriod: "6개월~1년",
         content: "",
         preparationProcess: "",
@@ -379,10 +402,19 @@ export function WritePage() {
       setError("제목과 본문을 입력해 주세요.");
       return;
     }
-    if (!CAREER_FIELDS.includes(form.careerField)) {
+    if (form.experienceType === "합격수기" && !CAREER_CHOICES.some((item) => item.value === form.careerField)) {
       setError("진로 분야를 선택해 주세요.");
       return;
     }
+    if (form.experienceType === "학교생활경험" && !form.experienceSubtype) {
+      setError("활동 분야를 선택해 주세요.");
+      return;
+    }
+    const savingForm = {
+      ...form,
+      careerField: form.experienceType === "학교생활경험" && !CAREER_CHOICES.some((item) => item.value === form.careerField) ? "기타" : form.careerField,
+      experienceSubtype: form.experienceType === "합격수기" && !form.experienceSubtype ? "기타" : form.experienceSubtype,
+    };
     if (form.authorConsent !== "미동의" && form.visibility === "실명 공개" && !form.authorName.trim()) {
       setError("입력한 이름으로 공개하려면 작성자 이름을 입력해 주세요.");
       return;
@@ -433,7 +465,7 @@ export function WritePage() {
       let savedStatus = reviewStatus;
       let photoPayload = photos;
       if (steps.saveBody || partsRef.current?.blocksSave) {
-        const ready = await richForm(form, nextVersion, nextRevision, editId);
+        const ready = await richForm(savingForm, nextVersion, nextRevision, editId);
         nextVersion = ready.version;
         nextRevision = ready.revision;
         photoPayload = ready.photos;
@@ -524,7 +556,7 @@ export function WritePage() {
       });
       setDraftId(result.id);
     }
-    const ready = await richForm(form, postVersion, null, result.id);
+    const ready = await richForm(savingForm, postVersion, null, result.id);
     let syncVersion = postVersion;
     if (partsRef.current?.blocksSave) {
       const committed = await commitRichPost(result.id, ready.version, ready.form, ready.photos);
@@ -595,37 +627,48 @@ export function WritePage() {
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-medium text-navy-900">
-            글 종류
+            경험 유형
             <select
               className={field}
               value={form.experienceType}
               onChange={(e) => {
                 const experienceType = e.target.value;
-                setForm((f) => {
-                  const allowed = subtypesFor(experienceType);
-                  return {
-                    ...f,
-                    experienceType,
-                    experienceSubtype: allowed.includes(f.experienceSubtype) ? f.experienceSubtype : "기타",
-                  };
-                });
+                setForm((current) => ({
+                  ...current,
+                  experienceType,
+                  careerField: experienceType === "합격수기" ? "" : current.careerField,
+                  experienceSubtype: experienceType === "학교생활경험" ? "" : current.experienceSubtype,
+                }));
                 setFormDirty(true);
                 setUnsaved(true);
               }}
             >
-              {EXPERIENCE_TYPES.map((x) => (
-                <option key={x}>{x}</option>
+              {EXPERIENCE_TYPES.map((type) => (
+                <option key={type} value={type}>{type}</option>
               ))}
             </select>
           </label>
-          <label className="block text-sm font-medium text-navy-900">
-            진로 분야
-            <select className={field} value={form.careerField} onChange={(e) => set("careerField", e.target.value)}>
-              {CAREER_FIELDS.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
+          {form.experienceType === "합격수기" ? (
+            <label className="block text-sm font-medium text-navy-900">
+              진로 분야
+              <select className={field} value={form.careerField} onChange={(e) => set("careerField", e.target.value)}>
+                <option value="">진로 분야를 선택해 주세요</option>
+                {withStoredChoice(CAREER_CHOICES, form.careerField).map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label className="block text-sm font-medium text-navy-900">
+              활동 분야
+              <select className={field} value={form.experienceSubtype} onChange={(e) => set("experienceSubtype", e.target.value)}>
+                <option value="">활동 분야를 선택해 주세요</option>
+                {withStoredChoice(ACTIVITY_CHOICES, form.experienceSubtype).map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="block text-sm font-medium text-navy-900">
             준비기간
             <select className={field} value={form.preparationPeriod} onChange={(e) => set("preparationPeriod", e.target.value)}>
