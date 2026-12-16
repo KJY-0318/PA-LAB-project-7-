@@ -83,11 +83,7 @@ export function Layout() {
         {session?.profileWarning ? (
           <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm text-amber-950">{session.profileWarning}</div>
         ) : null}
-        {!authReady ? (
-          <section className="mx-auto max-w-lg px-4 py-16 text-center text-base text-slate-600">로그인 상태를 확인하는 중입니다.</section>
-        ) : (
-          <Outlet />
-        )}
+        <Outlet />
       </main>
       <footer className="mt-auto border-t border-slate-200 bg-white">
         <div className="mx-auto box-border max-w-[1400px] px-4 py-8 text-[15px] leading-[1.65] text-slate-600 md:px-6 lg:px-12">
