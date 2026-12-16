@@ -139,18 +139,24 @@ export function postExcerpt(post) {
   return content.slice(0, 120);
 }
 
+function recommendationTags(post) {
+  return [...searchableAiTags(post), ...(Array.isArray(post?.tags) ? post.tags : [])]
+    .filter((tag) => typeof tag === "string" && tag.trim())
+    .map((tag) => tag.toLowerCase());
+}
+
 export function relatedPosts(current, posts, limit = 3) {
   if (!current) return [];
-  const mine = new Set(searchableAiTags(current).map((t) => t.toLowerCase()));
+  const mine = new Set(recommendationTags(current));
   return posts
     .filter((p) => p.id !== current.id && isPublicPost(p))
     .map((p) => {
-      const shared = searchableAiTags(p).filter((t) => mine.has(t.toLowerCase())).length;
-      const career = p.careerField === current.careerField ? 2 : 0;
-      const type = p.experienceType === current.experienceType ? 1 : 0;
+      const shared = recommendationTags(p).filter((tag) => mine.has(tag)).length;
+      const career = p.careerField && p.careerField === current.careerField ? 2 : 0;
+      const type = p.experienceType && p.experienceType === current.experienceType ? 1 : 0;
       return { post: p, score: shared * 2 + career + type, shared };
     })
-    .filter((x) => x.shared > 0)
+    .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score || (a.post.createdAt < b.post.createdAt ? 1 : -1))
     .slice(0, limit)
     .map((x) => x.post);

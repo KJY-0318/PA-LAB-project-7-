@@ -239,8 +239,8 @@ export function PostDetailPage() {
         </ContentSection>
       ) : null}
 
-      <ContentSection title="경험 정보" tone="muted">
-        <dl className="grid gap-2 text-sm leading-[1.65] text-slate-600 sm:grid-cols-2">
+      <ContentSection title="경험 정보" tone="muted" compact>
+        <dl className="grid gap-x-4 gap-y-1 text-sm leading-snug text-slate-800 sm:grid-cols-3">
           <div>글 종류: {post.experienceType}</div>
           {post.careerField ? <div>진로 분야: {post.careerField}</div> : null}
           <div>준비기간: {post.preparationPeriod}</div>
@@ -248,13 +248,13 @@ export function PostDetailPage() {
       </ContentSection>
 
       {related.length > 0 ? (
-        <ContentSection title="이런 경험도 참고해 보세요" tone="muted">
-          <ul className="space-y-2">
+        <ContentSection title="이런 경험도 참고해 보세요" tone="muted" compact>
+          <ul className="space-y-1.5">
             {related.map((p) => (
               <li key={p.id}>
-                <Link to={`/posts/${p.id}`} state={location.state} className="block rounded-lg border border-slate-200 bg-white p-3 hover:border-accent-500">
-                  <p className="font-semibold text-navy-900">{p.title}</p>
-                  <p className="mt-1 text-sm text-slate-600">
+                <Link to={`/posts/${p.id}`} state={{ fromSearch: location.state?.fromSearch }} className="block rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 hover:border-[#0D2B55]">
+                  <p className="font-semibold leading-snug text-navy-950">{p.title}</p>
+                  <p className="text-sm text-slate-700">
                     {p.experienceType} · {p.careerField}
                   </p>
                 </Link>

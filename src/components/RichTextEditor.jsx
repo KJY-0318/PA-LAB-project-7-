@@ -181,6 +181,22 @@ function imageContext(doc, pos) {
   };
 }
 
+function keepCaretVisible(view) {
+  if (!view || view.isDestroyed) return;
+  let coords;
+  try {
+    coords = view.coordsAtPos(view.state.selection.head);
+  } catch {
+    return;
+  }
+  if (!coords) return;
+  const viewport = window.visualViewport;
+  const top = viewport ? viewport.offsetTop : 0;
+  const bottom = top + (viewport ? viewport.height : window.innerHeight);
+  if (coords.bottom > bottom - 16) window.scrollBy(0, coords.bottom - (bottom - 16));
+  else if (coords.top < top + 72) window.scrollBy(0, coords.top - (top + 72));
+}
+
 function movePhoto(editor, getPos, direction) {
   const current = editor?.isDestroyed ? document.querySelector(".ProseMirror")?.editor : editor;
   if (!current || current.isDestroyed) return;
@@ -465,7 +481,7 @@ function placedMediaIds(doc) {
   return ids;
 }
 
-export function RichTextEditor({ initialFields, initialDocs, existingPhotos = [], restoreFiles = [], onChange, onReady, takenSlots = 0, photoStatus = "ready", photoReason = "", photoLocked = false, onRetryPhotos, onSaveDraft }) {
+export function RichTextEditor({ initialFields, initialDocs, existingPhotos = [], restoreFiles = [], onChange, onReady, takenSlots = 0, photoStatus = "ready", photoReason = "", photoLocked = false, onRetryPhotos, onSaveDraft, onLoadDraft, canLoadDraft = false, onDeleteDraft, canDeleteDraft = false, previewSignal = 0 }) {
   const filesRef = useRef(new Map());
   const restoreFilesRef = useRef(restoreFiles);
   restoreFilesRef.current = restoreFiles;
@@ -603,6 +619,11 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
         class: "text-[17px] leading-[1.8] text-slate-900 outline-none sm:text-[18px]",
         lang: "ko",
       },
+      handleScrollToSelection(view) {
+        if (!window.matchMedia("(max-width: 767px)").matches) return false;
+        keepCaretVisible(view);
+        return true;
+      },
       transformPastedHTML(html) {
         return String(html || "")
           .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -665,6 +686,28 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
       window.removeEventListener("pointerdown", onPointer);
     };
   }, [menu, previewOpen]);
+
+  useEffect(() => {
+    if (!editor) return undefined;
+    const onViewport = () => {
+      if (editor.isDestroyed || !editor.isFocused) return;
+      if (!window.matchMedia("(max-width: 767px)").matches) return;
+      keepCaretVisible(editor.view);
+    };
+    const viewport = window.visualViewport;
+    viewport?.addEventListener("resize", onViewport);
+    viewport?.addEventListener("scroll", onViewport);
+    return () => {
+      viewport?.removeEventListener("resize", onViewport);
+      viewport?.removeEventListener("scroll", onViewport);
+    };
+  }, [editor]);
+
+  useEffect(() => {
+    if (!previewSignal) return;
+    setMenu("");
+    setPreviewOpen(true);
+  }, [previewSignal]);
 
   if (!editor) return null;
 
@@ -735,20 +778,24 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
             <MenuItem onClick={clearFormat}>서식 지우기</MenuItem>
           </MenuButton>
         </div>
-        <div className="grid w-full basis-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:basis-auto sm:gap-1">
-          <button type="button" title="사진 추가" aria-label="사진 추가" disabled={photoLocked} onMouseDown={(event) => { keepSelection(event); const current = liveEditor(); if (current) cursorRef.current = current.state.selection.from; }} onClick={() => fileInput.current?.click()} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-navy-900 px-3 text-[15px] font-medium text-white disabled:opacity-40 sm:min-h-12 sm:justify-start">
+        <div className="flex w-full basis-full flex-col gap-2 sm:ml-auto sm:w-auto sm:basis-auto sm:flex-row sm:items-center">
+          <button type="button" title="사진 추가" aria-label="사진 추가" disabled={photoLocked} onMouseDown={(event) => { keepSelection(event); const current = liveEditor(); if (current) cursorRef.current = current.state.selection.from; }} onClick={() => fileInput.current?.click()} className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-navy-900 px-3 text-[15px] font-medium text-white disabled:opacity-40 sm:min-h-12 sm:w-auto sm:justify-start">
             <Glyph><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.4" /><path d="M8 16l3-3 2 2 3-4 2 5" /></Glyph>
             사진 추가
           </button>
           {onSaveDraft ? (
-            <button type="button" title="임시저장" aria-label="임시저장" onMouseDown={keepSelection} onClick={onSaveDraft} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#0D2B55] bg-white px-3 text-[15px] font-medium text-[#0D2B55] sm:min-h-12 sm:justify-start">
-              임시저장
-            </button>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <button type="button" title="임시저장" aria-label="임시저장" onMouseDown={keepSelection} onClick={onSaveDraft} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#0D2B55] bg-white px-3 text-[15px] font-medium text-[#0D2B55] sm:min-h-12 sm:justify-start">
+                임시저장
+              </button>
+              <button type="button" title="임시저장 불러오기" aria-label="임시저장 불러오기" disabled={!canLoadDraft} onMouseDown={keepSelection} onClick={onLoadDraft} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-dashed border-[#0D2B55] bg-[#eef4fc] px-3 text-[15px] font-medium text-[#0D2B55] disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-400 sm:min-h-12 sm:justify-start">
+                임시저장 불러오기
+              </button>
+              <button type="button" title="임시저장 삭제" aria-label="임시저장 삭제" disabled={!canDeleteDraft} onMouseDown={keepSelection} onClick={onDeleteDraft} className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-[15px] font-medium text-slate-700 disabled:cursor-not-allowed disabled:text-slate-400 sm:col-span-1 sm:min-h-12 sm:justify-start">
+                임시저장 삭제
+              </button>
+            </div>
           ) : null}
-          <button type="button" title="미리보기" aria-label="미리보기" onMouseDown={keepSelection} onClick={() => { setMenu(""); setPreviewOpen(true); }} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-slate-300 px-3 text-[15px] font-medium text-navy-900 hover:bg-slate-100 sm:min-h-11 sm:justify-start sm:rounded-md sm:border-0 sm:px-2 sm:text-sm">
-            <Glyph><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><circle cx="12" cy="12" r="2.5" /></Glyph>
-            미리보기
-          </button>
         </div>
         <input
           ref={fileInput}

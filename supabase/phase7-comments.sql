@@ -156,6 +156,9 @@ begin
   if p_post.submitted_by is not null and p_post.submitted_by = auth.uid() then
     return true;
   end if;
+  if v_parent.id is not null and v_parent.author_id = auth.uid() then
+    return true;
+  end if;
   return false;
 end;
 $$;

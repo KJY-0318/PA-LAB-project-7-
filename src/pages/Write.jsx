@@ -98,6 +98,8 @@ export function WritePage() {
   const editorApi = useRef(null);
   const [busy, setBusy] = useState(false);
   const [draftNotice, setDraftNotice] = useState("");
+  const [toast, setToast] = useState(null);
+  const [previewSignal, setPreviewSignal] = useState(0);
   const [draftSavedAt, setDraftSavedAt] = useState("");
   const [storedDraft, setStoredDraft] = useState(null);
   const [restoreFiles, setRestoreFiles] = useState([]);
@@ -319,6 +321,7 @@ export function WritePage() {
     const result = await writeDraft(draftStorageKey, record);
     if (!result.ok) {
       setDraftNotice("임시저장에 실패했습니다. 작성 내용은 이 화면에 남아 있습니다.");
+      setToast({ kind: "error", text: "임시저장에 실패했습니다." });
       return;
     }
     const stored = { ...record, photos: result.photosSaved ? photos : [], photosSaved: result.photosSaved };
@@ -326,6 +329,7 @@ export function WritePage() {
     setDraftSavedAt(savedAt);
     editorBoot.current = JSON.stringify(partsRef.current?.docs || null);
     setUnsaved(false);
+    setToast({ kind: "ok", text: "임시저장이 완료되었습니다." });
     if (photos.length && !result.photosSaved) {
       setDraftNotice("글과 서식은 임시저장했습니다. 사진은 이 브라우저에 안전하게 담을 수 없어 복구되지 않습니다. 페이지를 나가면 사진을 다시 첨부해야 합니다.");
     } else if (photos.length) {
@@ -335,7 +339,25 @@ export function WritePage() {
     }
   }
 
+  function loadDraft() {
+    if (!storedDraft?.form) {
+      setToast({ kind: "error", text: "불러올 임시저장이 없습니다." });
+      return;
+    }
+    const hasInput = Boolean(unsaved || form?.title?.trim() || form?.content?.trim() || form?.experienceType);
+    if (hasInput && !window.confirm("지금 입력한 내용을 임시저장한 내용으로 바꿀까요?")) return;
+    applyDraft(storedDraft);
+  }
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   async function clearDraft() {
+    if (!storedDraft && !draftSavedAt) return;
+    if (!window.confirm("임시저장된 내용을 삭제할까요? 지금 화면에 입력한 내용은 지우지 않습니다.")) return;
     await deleteDraft(draftStorageKey);
     setStoredDraft(null);
     setDraftSavedAt("");
@@ -626,6 +648,11 @@ export function WritePage() {
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-8">
+      {toast ? (
+        <p role="status" className={`fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium text-white shadow-lg ${toast.kind === "error" ? "bg-red-700" : "bg-[#0D2B55]"}`}>
+          {toast.text}
+        </p>
+      ) : null}
       <p className="text-sm leading-[1.6] text-slate-600">
         {editId
           ? "본인 글만 수정할 수 있습니다. 취소하면 저장되지 않습니다."
@@ -719,6 +746,11 @@ export function WritePage() {
             photoReason={photoReason}
             photoLocked={!photoSaveAllowed(photoStatus)}
             onSaveDraft={saveDraft}
+            onLoadDraft={loadDraft}
+            canLoadDraft={Boolean(storedDraft?.form)}
+            onDeleteDraft={clearDraft}
+            canDeleteDraft={Boolean(storedDraft)}
+            previewSignal={previewSignal}
             onRetryPhotos={() => {
               setPhotoStatus("loading");
               photoReload.current?.();
@@ -873,11 +905,9 @@ export function WritePage() {
           <button type="submit" disabled={busy || !isSupabaseConfigured() || (Boolean(editId) && !photoSaveAllowed(photoStatus))} className="rounded-lg bg-navy-900 px-4 py-2.5 text-[15px] font-medium text-white disabled:opacity-50">
             {busy ? "저장 중" : "제출하기"}
           </button>
-          {storedDraft || draftSavedAt ? (
-            <button type="button" className="rounded-lg px-4 py-2.5 text-[15px] text-slate-600 underline" onClick={clearDraft}>
-              임시저장 삭제
-            </button>
-          ) : null}
+          <button type="button" onClick={() => setPreviewSignal((value) => value + 1)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-[15px] font-medium text-navy-900">
+            미리보기
+          </button>
         </div>
       </form>
       {leavePrompt ? (

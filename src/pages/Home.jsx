@@ -6,6 +6,7 @@ import { isPublicPost } from "../domain/post";
 import { applyFilters, normalizeQuery, popularTags, resolveSort, searchScope, selectedTags, sortPosts } from "../domain/search";
 import { useApp } from "../store";
 const SORT_IDS = SORTS.map((item) => item.id);
+const PAGE_SIZE = 10;
 const CAREER_FILTERS = [
   { label: "전체", value: "" },
   { label: "공무원", value: "공무원" },
@@ -144,6 +145,17 @@ export function HomePage() {
     () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf, viewsOf, filters.query, filters.scope, filters.tags),
     [publicPosts, filters.query, filters.scope, filters.tab, filters.careerField, filters.subtype, tagKey, filters.sort, likesOf, viewsOf]
   );
+  const pageCount = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+  const page = Math.min(pageCount, Math.max(1, Number(params.get("page")) || 1));
+  const pageItems = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  function goPage(next) {
+    const nextParams = new URLSearchParams(params);
+    if (next <= 1) nextParams.delete("page");
+    else nextParams.set("page", String(next));
+    setParams(nextParams, { replace: true });
+    document.getElementById("experience-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   const draftDirty = Boolean(
     normalizeQuery(draft.query) ||
       draft.scope !== "all" ||
@@ -328,11 +340,26 @@ export function HomePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {results.map((p) => (
+            {pageItems.map((p) => (
               <PostCard key={p.id} post={p} />
             ))}
           </div>
         )}
+        {results.length > PAGE_SIZE ? (
+          <nav aria-label="게시글 페이지" className="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" disabled={page <= 1} onClick={() => goPage(page - 1)} className="h-10 rounded-lg border border-[#0D2B55] bg-white px-3 text-[15px] font-medium text-[#0D2B55] disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400">
+              이전
+            </button>
+            {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => (
+              <button key={number} type="button" aria-current={number === page ? "page" : undefined} onClick={() => goPage(number)} className={number === page ? "h-10 min-w-10 rounded-lg bg-[#0D2B55] px-3 text-[15px] font-medium text-white" : "h-10 min-w-10 rounded-lg border border-slate-200 bg-white px-3 text-[15px] font-medium text-[#0D2B55]"}>
+                {number}
+              </button>
+            ))}
+            <button type="button" disabled={page >= pageCount} onClick={() => goPage(page + 1)} className="h-10 rounded-lg border border-[#0D2B55] bg-white px-3 text-[15px] font-medium text-[#0D2B55] disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400">
+              다음
+            </button>
+          </nav>
+        ) : null}
       </section>
     </>
   );

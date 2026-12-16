@@ -7,6 +7,17 @@ import { adminDeleteComment, listAdminComments } from "../lib/commentRepo";
 import { displayAuthor, formatDate, formatDateTime, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
 
+const HIDDEN_COMMENT_CARDS = "itgo-admin-hidden-comment-cards";
+
+function hiddenCommentIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HIDDEN_COMMENT_CARDS) || "[]");
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
 const AI_LABEL = {
   none: "AI 미생성",
   pending: "AI 생성 중",
@@ -30,7 +41,7 @@ function CountLink({ to, label, value, active, warn }) {
 }
 
 export function AdminPage() {
-  const { store, batchAi, refresh, resolveReport, runtimeConfig, setTestMode } = useApp();
+  const { store, batchAi, refresh, resolveReport, runtimeConfig, setTestMode, isAdmin } = useApp();
   const [params, setParams] = useSearchParams();
   const view = ["inbox", "comments"].includes(params.get("view")) ? params.get("view") : "posts";
   const status = REVIEW_STATUSES.includes(params.get("status")) ? params.get("status") : "전체";
@@ -42,6 +53,7 @@ export function AdminPage() {
   const [comments, setComments] = useState([]);
   const [commentsError, setCommentsError] = useState("");
   const [commentsLoading, setCommentsLoading] = useState(false);
+  const [hiddenCards, setHiddenCards] = useState(hiddenCommentIds);
 
   function patch(next) {
     const merged = {
@@ -110,6 +122,15 @@ export function AdminPage() {
       cancelled = true;
     };
   }, [view]);
+
+  function hideDeletedCard(id) {
+    if (!isAdmin) return;
+    if (!window.confirm("이 카드를 관리자 댓글 목록에서 제거할까요? 댓글 삭제 기록은 그대로 남습니다.")) return;
+    const next = new Set(hiddenCards);
+    next.add(id);
+    localStorage.setItem(HIDDEN_COMMENT_CARDS, JSON.stringify([...next]));
+    setHiddenCards(next);
+  }
 
   async function removeComment(id) {
     if (!window.confirm("이 댓글을 삭제할까요? 달린 답글은 남습니다.")) return;
@@ -243,10 +264,10 @@ export function AdminPage() {
             <li className="rounded-xl border border-red-200 bg-red-50 px-6 py-8 text-center text-base text-red-800">{commentsError}</li>
           ) : commentsLoading ? (
             <li className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center text-base text-slate-600">댓글을 불러오는 중입니다.</li>
-          ) : comments.length === 0 ? (
+          ) : comments.filter((row) => !hiddenCards.has(row.id)).length === 0 ? (
             <li className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-base text-slate-600">댓글이 없습니다.</li>
           ) : (
-            comments.map((row) => (
+            comments.filter((row) => !hiddenCards.has(row.id)).map((row) => (
               <li key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="text-lg font-semibold text-navy-900">{row.post_title || "연결된 게시글"}</p>
@@ -261,7 +282,11 @@ export function AdminPage() {
                 <p className="mt-3 whitespace-pre-wrap text-base leading-[1.65] text-slate-800">{row.deleted ? "삭제된 댓글입니다." : row.body}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link to={`/admin/posts/${row.post_id}`} className="rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white">게시글 검토</Link>
-                  {row.deleted ? null : (
+                  {row.deleted ? (
+                    <button type="button" onClick={() => hideDeletedCard(row.id)} className="rounded-md border border-slate-300 px-3 py-2 text-[15px]">
+                      목록에서 제거
+                    </button>
+                  ) : (
                     <button type="button" disabled={busy} onClick={() => removeComment(row.id)} className="rounded-md border border-slate-300 px-3 py-2 text-[15px] disabled:opacity-40">
                       댓글 삭제
                     </button>

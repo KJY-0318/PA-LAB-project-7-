@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { DeletePostButton } from "../components/DeletePostButton";
-import { listCommentsOnMyPosts, listMyComments } from "../lib/commentRepo";
+import { deletePostComment, listCommentsOnMyPosts, listMyComments } from "../lib/commentRepo";
 import { formatDate, formatDateTime } from "../lib/format";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote } from "../lib/postMedia";
 import { listMySubmissions } from "../lib/postRepo";
@@ -26,6 +26,7 @@ export function MyPage() {
   const [myComments, setMyComments] = useState([]);
   const [commentError, setCommentError] = useState("");
   const [commentsBusy, setCommentsBusy] = useState(true);
+  const [deletingCommentId, setDeletingCommentId] = useState("");
   const [received, setReceived] = useState([]);
   const [receivedError, setReceivedError] = useState("");
   const [receivedBusy, setReceivedBusy] = useState(true);
@@ -56,7 +57,7 @@ export function MyPage() {
     listMyComments()
       .then((list) => {
         if (!cancelled) {
-          setMyComments(list);
+          setMyComments(list.filter((row) => !row.deleted));
           setCommentError("");
         }
       })
@@ -72,6 +73,22 @@ export function MyPage() {
       cancelled = true;
     };
   }, [authReady, session?.userId]);
+
+  async function removeMyComment(id) {
+    if (!session?.userId) return;
+    if (!window.confirm("내가 단 이 댓글을 삭제할까요? 달린 답글은 남고, 삭제 기록은 보관됩니다.")) return;
+    setDeletingCommentId(id);
+    setCommentError("");
+    try {
+      await deletePostComment(id);
+      setMyComments((current) => current.filter((row) => row.id !== id));
+      setNotice("댓글을 삭제했습니다.");
+    } catch (err) {
+      setCommentError(err?.message || "댓글을 삭제하지 못했습니다.");
+    } finally {
+      setDeletingCommentId("");
+    }
+  }
 
   useEffect(() => {
     if (!authReady || !session?.userId) return undefined;
@@ -245,7 +262,12 @@ export function MyPage() {
                   {row.parent_id ? " · 답글" : " · 댓글"}
                   {row.post_public ? "" : " · 지금은 공개 글이 아닙니다"}
                 </p>
-                <p className="mt-3 whitespace-pre-wrap text-base leading-[1.65] text-slate-800">{row.deleted ? "삭제된 댓글입니다." : row.body}</p>
+                <p className="mt-3 whitespace-pre-wrap text-base leading-[1.65] text-slate-800">{row.body}</p>
+                <div className="mt-3">
+                  <button type="button" disabled={deletingCommentId === row.id} onClick={() => removeMyComment(row.id)} className="rounded-md border border-slate-300 px-3 py-2 text-[15px] disabled:opacity-40">
+                    댓글 삭제
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
