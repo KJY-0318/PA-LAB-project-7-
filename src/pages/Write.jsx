@@ -414,9 +414,10 @@ export function WritePage() {
       setError("활동 분야를 선택해 주세요.");
       return;
     }
+    const allowedCareer = CAREER_CHOICES.some((item) => item.value === form.careerField) ? form.careerField : "기타";
     const savingForm = {
       ...form,
-      careerField: form.experienceType === "학교생활경험" && !CAREER_CHOICES.some((item) => item.value === form.careerField) ? "기타" : form.careerField,
+      careerField: allowedCareer,
       experienceSubtype: form.experienceType === "합격수기" && !form.experienceSubtype ? "기타" : form.experienceSubtype,
     };
     if (form.authorConsent !== "미동의" && form.visibility === "실명 공개" && !form.authorName.trim()) {
@@ -590,7 +591,10 @@ export function WritePage() {
     } catch (err) {
       if (Number.isInteger(Number(err?.editVersion))) setVersion(Number(err.editVersion));
       if (err?.revisionVersion != null) setRevisionVersion(err.revisionVersion);
-      setError(err?.message || "등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      const text = String(err?.message || "");
+      setError(text.includes("posts_career_field_check")
+        ? "선택한 진로 분야를 저장하지 못했습니다. Supabase에서 supabase/career-field-check.sql 을 한 번 실행한 뒤 다시 제출해 주세요."
+        : text || "등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }
