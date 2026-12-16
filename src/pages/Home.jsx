@@ -174,30 +174,34 @@ export function HomePage() {
               <span className="block sm:inline">나에게 필요한 정보를 찾고 나만의 경험을 공유해 보세요.</span>
             </p>
           </div>
-          <form className="mt-5 rounded-[18px] border border-white/80 bg-white p-3.5 text-[#183153] shadow-sm sm:p-4" onSubmit={commitSearch}>
+          <form className="mt-5 rounded-2xl border border-white/80 bg-white p-3 text-[#183153] shadow-sm sm:p-4" onSubmit={commitSearch}>
             <label className="sr-only" htmlFor="experience-search">
               경험정보 검색
             </label>
-            <div className="flex h-12 min-w-0 items-stretch overflow-hidden rounded-xl border border-[#0D2B55]/30 bg-white focus-within:border-[#0D2B55]">
-              <div className="relative min-w-0 flex-1">
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#0D2B55]">
+            <div className="flex h-12 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+              <span className="shrink-0 text-[15px] font-bold tracking-tight text-[#0D2B55]">ITGO 잇고</span>
+              <input
+                id="experience-search"
+                value={draft.query}
+                onChange={(e) => updateDraft({ query: e.target.value })}
+                className="h-full min-w-0 flex-1 border-0 bg-transparent text-[14px] text-[#183153] outline-none placeholder:text-slate-400 sm:text-[15px]"
+                placeholder="경험, 합격수기, 키워드를 검색해 보세요."
+              />
+              <button type="submit" aria-label="검색하기" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#0D2B55] text-white">
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
                   <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
                   <path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                 </svg>
-                <input
-                  id="experience-search"
-                  value={draft.query}
-                  onChange={(e) => updateDraft({ query: e.target.value })}
-                  className="h-full w-full border-0 bg-transparent pl-10 pr-3 text-base text-[#183153] outline-none placeholder:text-[#475569]"
-                  placeholder="어떤 진로와 경험이 궁금하신가요?"
-                />
-              </div>
+              </button>
             </div>
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className="block text-[13px] font-semibold text-[#0D2B55]">
-                정보 유형
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="relative block">
+                <span className="sr-only">정보 유형</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D2B55]">
+                  <path fill="none" stroke="currentColor" strokeWidth="1.8" d="M4 7h16M4 12h16M4 17h10" />
+                </svg>
                 <select
-                  className="mt-1 h-10 w-full rounded-lg border border-[#b9d4f5] bg-white px-2 text-[14px] font-normal text-[#183153]"
+                  className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[15px] font-medium text-[#0D2B55]"
                   value={draft.tab}
                   onChange={(e) => applyNow({ tab: e.target.value })}
                 >
@@ -206,19 +210,25 @@ export function HomePage() {
                     <option key={type} value={type}>{type}</option>
                   ))}
                 </select>
+                <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
-              <label className="block text-[13px] font-semibold text-[#0D2B55]">
-                {draft.tab === "학교생활경험" ? "활동 유형" : "진로 분야"}
+              <label className="relative block">
+                <span className="sr-only">{draft.tab === "학교생활경험" ? "활동 유형" : "진로 분야"}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D2B55]">
+                  <path fill="none" stroke="currentColor" strokeWidth="1.8" d="M4 8h16v11H4zM8 8V6a4 4 0 0 1 8 0v2" />
+                </svg>
                 <select
-                  className="mt-1 h-10 w-full rounded-lg border border-[#b9d4f5] bg-white px-2 text-[14px] font-normal text-[#183153] disabled:bg-[#f8fafc] disabled:text-[#94a3b8]"
+                  className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[15px] font-medium text-[#0D2B55] disabled:bg-slate-50 disabled:text-slate-400"
                   value={draft.tab === "학교생활경험" ? draft.subtype : draft.tab === "합격수기" ? draft.careerField : ""}
                   disabled={draft.tab === "전체"}
                   onChange={(e) => applyNow(draft.tab === "학교생활경험" ? { subtype: e.target.value } : { careerField: e.target.value })}
                 >
-                  {(draft.tab === "학교생활경험" ? ACTIVITY_FILTERS : draft.tab === "합격수기" ? CAREER_FILTERS : [{ label: "전체", value: "" }]).map((item) => (
+                  <option value="">{draft.tab === "학교생활경험" ? "활동 유형 선택" : "진로 분야 선택"}</option>
+                  {(draft.tab === "학교생활경험" ? ACTIVITY_FILTERS : CAREER_FILTERS).filter((item) => item.value).map((item) => (
                     <option key={item.label} value={item.value}>{item.label}</option>
                   ))}
                 </select>
+                <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
             </div>
             {tagPool.length ? (
@@ -242,17 +252,9 @@ export function HomePage() {
                 </div>
               </div>
             ) : null}
-            <div className="mt-3 grid grid-cols-[minmax(0,38fr)_minmax(0,62fr)] gap-2.5">
-              <button
-                type="button"
-                disabled={!dirty}
-                onClick={resetAll}
-                className="h-[55px] rounded-xl border border-[#c5d2e0] bg-white text-[15px] text-[#183153] enabled:hover:bg-slate-50 disabled:border-[#e2e8f0] disabled:bg-[#f1f5f9] disabled:text-[#94a3b8]"
-              >
+            <div className="mt-2 text-right">
+              <button type="button" disabled={!dirty} onClick={resetAll} className="text-[13px] text-[#0D2B55] disabled:text-slate-300">
                 초기화
-              </button>
-              <button type="submit" className="h-[55px] rounded-xl bg-[#0D2B55] text-[15px] font-semibold text-white">
-                검색하기
               </button>
             </div>
           </form>
