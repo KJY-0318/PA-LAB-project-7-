@@ -176,7 +176,7 @@ export function HomePage() {
               <span className="block sm:inline">나에게 필요한 정보를 찾고 나만의 경험을 공유해 보세요.</span>
             </p>
           </div>
-          <form className="mt-5 rounded-2xl border border-white/80 bg-white p-3 text-[#183153] shadow-sm sm:p-4" onSubmit={commitSearch}>
+          <form className="mt-5 rounded-2xl border border-white/80 bg-white/80 p-3 text-[#183153] shadow-sm sm:p-4" onSubmit={commitSearch}>
             <label className="sr-only" htmlFor="experience-search">
               경험정보 검색
             </label>
