@@ -7,6 +7,11 @@ const navClass = ({ isActive }) =>
     isActive ? "bg-[#559CFF]/15" : "hover:bg-slate-100"
   }`;
 
+const adminNavClass = ({ isActive }) =>
+  `rounded-full bg-[#0D2B55] px-3 py-2 text-[14px] font-semibold leading-snug text-white transition sm:text-[15px] ${
+    isActive ? "ring-2 ring-[#559CFF] ring-offset-2" : "hover:bg-[#16386e]"
+  }`;
+
 function NavLabel({ emoji, children }) {
   return (
     <>
@@ -43,13 +48,12 @@ export function Layout() {
               <span className="px-3 py-2 text-[15px] font-semibold text-[#0D2B55]">확인 중</span>
             ) : isAdmin ? (
               <>
-                <NavLink to="/admin" className={navClass}>
+                <NavLink to="/admin" className={adminNavClass}>
                   <NavLabel emoji="📋">관리자 페이지</NavLabel>
                 </NavLink>
                 <NavLink to="/mypage" className={navClass}>
                   <NavLabel emoji="👤">마이페이지</NavLabel>
                 </NavLink>
-                <span className="px-2 text-[13px] font-semibold text-[#0D2B55]">관리자</span>
                 <button
                   type="button"
                   className="rounded-md px-2.5 py-2 text-[14px] font-semibold text-[#0D2B55] hover:bg-slate-100 sm:px-3 sm:text-[15px]"
