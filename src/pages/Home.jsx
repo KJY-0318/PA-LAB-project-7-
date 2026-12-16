@@ -176,11 +176,11 @@ export function HomePage() {
               <span className="block sm:inline">나에게 필요한 정보를 찾고 나만의 경험을 공유해 보세요.</span>
             </p>
           </div>
-          <form className="mt-5 rounded-2xl border border-white/80 bg-white/80 p-3 text-[#183153] shadow-sm sm:p-4" onSubmit={commitSearch}>
+          <form className="mt-4 rounded-2xl border border-white/80 bg-white/80 p-2.5 text-[#183153] shadow-sm sm:p-3" onSubmit={commitSearch}>
             <label className="sr-only" htmlFor="experience-search">
               경험정보 검색
             </label>
-            <div className="flex h-12 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white pl-2 pr-1.5">
+            <div className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white pl-2 pr-1">
               <label className="sr-only" htmlFor="search-scope">검색 범위</label>
               <select
                 id="search-scope"
@@ -199,21 +199,21 @@ export function HomePage() {
                 className="h-full min-w-0 flex-1 border-0 bg-transparent text-[14px] text-[#183153] outline-none placeholder:text-slate-400 sm:text-[15px]"
                 placeholder="경험, 합격수기, 키워드를 검색해 보세요."
               />
-              <button type="submit" aria-label="검색하기" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#0D2B55] text-white">
+              <button type="submit" aria-label="검색하기" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0D2B55] text-white">
                 <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
                   <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
                   <path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                 </svg>
               </button>
             </div>
-            <div className={`mt-2.5 grid grid-cols-1 gap-2 ${draft.tab === "전체" ? "" : "sm:grid-cols-2"}`}>
+            <div className={`mt-2 grid grid-cols-1 gap-2 ${draft.tab === "전체" ? "" : "sm:grid-cols-2"}`}>
               <label className="relative block">
                 <span className="sr-only">정보 유형</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D2B55]">
                   <path fill="none" stroke="currentColor" strokeWidth="1.8" d="M4 7h16M4 12h16M4 17h10" />
                 </svg>
                 <select
-                  className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[15px] font-medium text-[#0D2B55]"
+                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[15px] font-medium text-[#0D2B55]"
                   value={draft.tab}
                   onChange={(e) => applyNow({ tab: e.target.value })}
                 >
@@ -225,12 +225,12 @@ export function HomePage() {
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
               {draft.tab === "전체" ? (
-                <p className="self-center text-[13px] leading-5 text-slate-500">합격수기나 학교생활경험을 고르면, 진로나 활동을 이어서 고를 수 있어요.</p>
+                <p className="self-center text-[15px] leading-6 text-[#183153]">합격수기나 학교생활경험을 고르면, 진로나 활동을 이어서 고를 수 있어요.</p>
               ) : (
               <label className="relative block">
                 <span className="sr-only">{draft.tab === "학교생활경험" ? "활동 유형" : "진로 분야"}</span>
                 <select
-                  className="h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-[15px] font-medium text-[#0D2B55]"
+                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-[15px] font-medium text-[#0D2B55]"
                   value={draft.tab === "학교생활경험" ? draft.subtype : draft.careerField}
                   onChange={(e) => applyNow(draft.tab === "학교생활경험" ? { subtype: e.target.value } : { careerField: e.target.value })}
                 >
@@ -244,7 +244,7 @@ export function HomePage() {
               )}
             </div>
             {tagPool.length ? (
-              <div className="mt-4 border-t border-[#d5e2f2] pt-4">
+              <div className="mt-2 border-t border-[#d5e2f2] pt-2">
                 <p className="text-[13px] font-semibold text-[#0D2B55]">인기 태그</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {tagPool.map((tag) => {
@@ -265,7 +265,7 @@ export function HomePage() {
               </div>
             ) : null}
             <div className="mt-2 text-right">
-              <button type="button" disabled={!dirty} onClick={resetAll} className="text-[13px] text-[#0D2B55] disabled:text-slate-300">
+              <button type="button" disabled={!dirty} onClick={resetAll} className="rounded-lg border border-[#0D2B55] bg-white px-3 py-1 text-[14px] font-medium text-[#0D2B55] disabled:opacity-100">
                 초기화
               </button>
             </div>
