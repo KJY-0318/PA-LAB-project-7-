@@ -252,7 +252,7 @@ export function HomePage() {
                   disabled={draft.tab === "전체"}
                   onChange={(e) => applyNow(draft.tab === "학교생활경험" ? { subtype: e.target.value } : { careerField: e.target.value })}
                 >
-                  <option value="">{draft.tab === "전체" ? "유형을 먼저 고르세요" : draft.tab === "학교생활경험" ? "어떤 활동인지 골라 보세요" : "보고 싶은 진로를 골라 보세요"}</option>
+                  <option value="">{draft.tab === "전체" ? "유형을 먼저 고르세요" : draft.tab === "학교생활경험" ? "어떤 활동인지 골라 보세요" : "진로를 골라보세요"}</option>
                   {(draft.tab === "학교생활경험" ? ACTIVITY_FILTERS : CAREER_FILTERS).filter((item) => item.value).map((item) => (
                     <option key={item.label} value={item.value}>{item.label}</option>
                   ))}
