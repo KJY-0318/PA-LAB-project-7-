@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { EXPERIENCE_TYPES, PERIODS, VISIBILITY_OPTIONS } from "../data/constants";
+import { CAREER_TO_PASS_SUBTYPE, EXPERIENCE_TYPES, PERIODS, VISIBILITY_OPTIONS } from "../data/constants";
 import { authorPublicFields, validNewConsentForm } from "../domain/consent";
 import { buildSummary } from "../domain/post";
 import { deleteDraft, draftKey, readDraft, writeDraft } from "../lib/draftStore";
@@ -418,7 +418,9 @@ export function WritePage() {
     const savingForm = {
       ...form,
       careerField: allowedCareer,
-      experienceSubtype: form.experienceType === "합격수기" && !form.experienceSubtype ? "기타" : form.experienceSubtype,
+      experienceSubtype: form.experienceType === "합격수기"
+        ? (CAREER_TO_PASS_SUBTYPE[allowedCareer] || "기타")
+        : (form.experienceSubtype === "봉사활동" ? "대외활동" : form.experienceSubtype),
     };
     if (form.authorConsent !== "미동의" && form.visibility === "실명 공개" && !form.authorName.trim()) {
       setError("입력한 이름으로 공개하려면 작성자 이름을 입력해 주세요.");
@@ -594,7 +596,9 @@ export function WritePage() {
       const text = String(err?.message || "");
       setError(text.includes("posts_career_field_check")
         ? "선택한 진로 분야를 저장하지 못했습니다. Supabase에서 supabase/career-field-check.sql 을 한 번 실행한 뒤 다시 제출해 주세요."
-        : text || "등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        : text.includes("posts_subtype_pass_chk")
+          ? "합격수기 세부 유형이 진로 분야와 맞지 않아 저장하지 못했습니다. 진로 분야를 다시 고른 뒤 제출해 주세요."
+          : text || "등록에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }
@@ -645,7 +649,7 @@ export function WritePage() {
                   ...current,
                   experienceType,
                   careerField: experienceType === "합격수기" ? "" : current.careerField,
-                  experienceSubtype: experienceType === "학교생활경험" ? "" : current.experienceSubtype,
+                  experienceSubtype: experienceType === "합격수기" || experienceType === "학교생활경험" ? "" : current.experienceSubtype,
                 }));
                 setFormDirty(true);
                 setUnsaved(true);
