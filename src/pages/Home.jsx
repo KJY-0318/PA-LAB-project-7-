@@ -30,6 +30,16 @@ const ACTIVITY_FILTERS = [
 ];
 const CAREER_VALUES = new Set(CAREER_FILTERS.map((item) => item.value));
 const ACTIVITY_VALUES = new Set(ACTIVITY_FILTERS.map((item) => item.value));
+const TAG_CACHE = "itgo-popular-tags";
+
+function readCachedTags() {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(TAG_CACHE) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((tag) => typeof tag === "string" && tag).slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+}
 
 function filtersFromParams(params) {
   const requested = params.get("tab");
@@ -122,6 +132,16 @@ export function HomePage() {
 
   const publicPosts = useMemo(() => store.posts.filter(isPublicPost), [store.posts]);
   const tagPool = useMemo(() => popularTags(publicPosts).slice(0, 10), [publicPosts]);
+  const [shownTags, setShownTags] = useState(readCachedTags);
+  useEffect(() => {
+    if (!tagPool.length) return;
+    setShownTags(tagPool);
+    try {
+      sessionStorage.setItem(TAG_CACHE, JSON.stringify(tagPool));
+    } catch {
+      /* 저장 실패해도 화면의 태그 칸은 유지 */
+    }
+  }, [tagPool]);
   const results = useMemo(
     () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf, viewsOf, filters.query, filters.scope, filters.tags),
     [publicPosts, filters.query, filters.scope, filters.tab, filters.careerField, filters.subtype, tagKey, filters.sort, likesOf, viewsOf]
@@ -240,11 +260,11 @@ export function HomePage() {
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
             </div>
-            {tagPool.length ? (
+            {shownTags.length ? (
               <div className="mt-2 border-t border-[#d5e2f2] pt-2">
                 <p className="text-[13px] font-semibold text-[#0D2B55]">인기 태그</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {tagPool.map((tag) => {
+                  {shownTags.map((tag) => {
                     const selected = draft.tags.includes(tag);
                     return (
                       <button
