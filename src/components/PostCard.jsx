@@ -89,6 +89,7 @@ function cardTags(post) {
     if (!tag || seen.has(key)) continue;
     seen.add(key);
     out.push(tag);
+    if (out.length === 4) break;
   }
   return out;
 }

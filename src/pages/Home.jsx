@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PostCard } from "../components/PostCard";
-import { CAREER_FIELDS, EXPERIENCE_TYPES, SORTS } from "../data/constants";
+import { EXPERIENCE_TYPES, SORTS } from "../data/constants";
 import { isPublicPost } from "../domain/post";
 import { applyFilters, normalizeQuery, popularTags, resolveSort, selectedTags, sortPosts } from "../domain/search";
 import { useApp } from "../store";
 import { FeedbackLink } from "../components/FeedbackLink";
 
 const SORT_IDS = SORTS.map((item) => item.id);
+const CAREER_FILTERS = [
+  { label: "전체", value: "" },
+  { label: "공무원", value: "공무원" },
+  { label: "공기업", value: "공기업" },
+  { label: "사기업", value: "사기업" },
+  { label: "대학원", value: "대학원 진학" },
+  { label: "기타", value: "기타" },
+];
 
 function filtersFromParams(params) {
   const tab = EXPERIENCE_TYPES.includes(params.get("tab")) ? params.get("tab") : "전체";
@@ -89,16 +97,7 @@ export function HomePage() {
   }
 
   const publicPosts = useMemo(() => store.posts.filter(isPublicPost), [store.posts]);
-  const careerOptions = useMemo(() => {
-    const present = new Set(publicPosts.map((post) => post.careerField).filter(Boolean));
-    const ordered = CAREER_FIELDS.filter((field) => present.has(field));
-    for (const field of present) if (!ordered.includes(field)) ordered.push(field);
-    return ordered;
-  }, [publicPosts]);
-  const typeOptions = useMemo(
-    () => EXPERIENCE_TYPES.filter((type) => publicPosts.some((post) => post.experienceType === type)),
-    [publicPosts],
-  );
+  const typeOptions = EXPERIENCE_TYPES;
   const tagPool = useMemo(() => popularTags(publicPosts).slice(0, 8), [publicPosts]);
   const results = useMemo(
     () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf, viewsOf, filters.query, filters.scope, filters.tags),
@@ -114,7 +113,7 @@ export function HomePage() {
   const dirty = draftDirty || filters.sort !== "latest" || filters.sortChosen;
   const filterChips = [
     filters.query.trim() ? `검색어: ${filters.query.trim()}` : null,
-    filters.careerField ? `진로: ${filters.careerField}` : null,
+    filters.careerField ? `진로: ${CAREER_FILTERS.find((item) => item.value === filters.careerField)?.label || filters.careerField}` : null,
     filters.tab !== "전체" ? `글 종류: ${filters.tab}` : null,
     filters.tags.length ? `태그: ${filters.tags.map((tag) => `#${tag}`).join(" ")}` : null,
   ].filter(Boolean);
@@ -172,18 +171,18 @@ export function HomePage() {
             </div>
             <div className="mt-4">
               <p className="text-[13px] font-semibold text-[#0D2B55]">진로 분야</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {["전체", ...careerOptions].map((field) => {
-                  const selected = field === "전체" ? !draft.careerField : draft.careerField === field;
+              <div className="mt-2 flex flex-nowrap gap-2 overflow-x-auto pb-1">
+                {CAREER_FILTERS.map((field) => {
+                  const selected = draft.careerField === field.value;
                   return (
                     <button
-                      key={field}
+                      key={field.label}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => applyNow({ careerField: field === "전체" ? "" : field })}
-                      className={`rounded-lg px-3 py-1.5 text-[14px] ${selected ? "bg-[#0D2B55] text-white" : "bg-[#eef4fc] text-[#0D2B55]"}`}
+                      onClick={() => applyNow({ careerField: field.value })}
+                      className={`h-10 shrink-0 rounded-lg px-3 text-[14px] ${selected ? "bg-[#0D2B55] text-white" : "bg-[#eef4fc] text-[#0D2B55]"}`}
                     >
-                      {field}
+                      {field.label}
                     </button>
                   );
                 })}
