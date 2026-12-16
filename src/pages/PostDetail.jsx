@@ -194,6 +194,7 @@ export function PostDetailPage() {
             bookmarked={app.bookmarked(post.id)}
             onLike={() => app.toggleLike(post.id)}
             onBookmark={() => app.toggleBookmark(post.id)}
+            onOpenComments={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           />
         </div>
       </header>

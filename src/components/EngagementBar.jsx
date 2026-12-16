@@ -10,10 +10,11 @@ export function EngagementBar({
   onLike,
   onBookmark,
   commentTo,
+  onOpenComments,
   compact = false,
 }) {
   return (
-    <div className={`flex items-center gap-3 text-[13px] ${compact ? "text-slate-600" : "text-slate-700"}`}>
+    <div className={`flex w-full items-center gap-3 text-[13px] ${compact ? "text-slate-600" : "text-slate-700"}`}>
       <span className="inline-flex items-center gap-1" title="조회수">
         <EyeIcon />
         <span>{views}</span>
@@ -61,6 +62,19 @@ export function EngagementBar({
         <BookmarkIcon filled={bookmarked} />
         <span>{bookmarked ? "저장됨" : "저장"}</span>
       </button>
+      {onOpenComments ? (
+        <button
+          type="button"
+          onClick={onOpenComments}
+          className="ml-auto inline-flex items-center gap-1 rounded-md border border-[#d5e2f2] px-2.5 py-1 font-medium text-[#0D2B55] hover:bg-slate-50"
+          aria-label="댓글 창으로 이동"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
+            <path fill="currentColor" d="M5 5.5h14a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H9.2L5 20.2V5.5Z" />
+          </svg>
+          댓글
+        </button>
+      ) : null}
     </div>
   );
 }
