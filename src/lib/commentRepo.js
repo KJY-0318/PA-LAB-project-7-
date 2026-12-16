@@ -75,6 +75,11 @@ export async function commentCounts(ids) {
   return counts;
 }
 
+export async function listMyComments() {
+  const payload = await rpc("list_my_comments", { p_limit: 50 });
+  return payload.comments || [];
+}
+
 export async function listAdminComments() {
   const payload = await rpc("list_admin_comments", { p_limit: 80 });
   return payload.comments || [];

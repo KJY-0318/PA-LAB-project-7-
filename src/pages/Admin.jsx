@@ -41,6 +41,7 @@ export function AdminPage() {
   const [msg, setMsg] = useState("");
   const [comments, setComments] = useState([]);
   const [commentsError, setCommentsError] = useState("");
+  const [commentsLoading, setCommentsLoading] = useState(false);
 
   function patch(next) {
     const merged = {
@@ -52,7 +53,7 @@ export function AdminPage() {
       ...next,
     };
     const p = new URLSearchParams();
-    if (merged.view === "inbox") p.set("view", "inbox");
+    if (merged.view === "inbox" || merged.view === "comments") p.set("view", merged.view);
     if (merged.status && merged.status !== "전체") p.set("status", merged.status);
     if (merged.ai && merged.ai !== "전체") p.set("ai", merged.ai);
     if (merged.view === "inbox") {
@@ -91,6 +92,7 @@ export function AdminPage() {
   useEffect(() => {
     if (view !== "comments") return undefined;
     let cancelled = false;
+    setCommentsLoading(true);
     listAdminComments()
       .then((rows) => {
         if (!cancelled) {
@@ -100,6 +102,9 @@ export function AdminPage() {
       })
       .catch((err) => {
         if (!cancelled) setCommentsError(err?.message || "댓글을 불러오지 못했습니다.");
+      })
+      .finally(() => {
+        if (!cancelled) setCommentsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -236,8 +241,10 @@ export function AdminPage() {
         <ul className="mt-4 space-y-2">
           {commentsError ? (
             <li className="rounded-xl border border-red-200 bg-red-50 px-6 py-8 text-center text-base text-red-800">{commentsError}</li>
+          ) : commentsLoading ? (
+            <li className="rounded-xl border border-slate-200 bg-white px-6 py-10 text-center text-base text-slate-600">댓글을 불러오는 중입니다.</li>
           ) : comments.length === 0 ? (
-            <li className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-base text-slate-600">등록된 댓글이 없습니다.</li>
+            <li className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-base text-slate-600">댓글이 없습니다.</li>
           ) : (
             comments.map((row) => (
               <li key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">

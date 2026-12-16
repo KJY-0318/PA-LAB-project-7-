@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { DeletePostButton } from "../components/DeletePostButton";
-import { formatDate } from "../lib/format";
+import { listMyComments } from "../lib/commentRepo";
+import { formatDate, formatDateTime } from "../lib/format";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote } from "../lib/postMedia";
 import { listMySubmissions } from "../lib/postRepo";
 import { useApp } from "../store";
@@ -16,6 +17,9 @@ export function MyPage() {
   const [busy, setBusy] = useState(true);
   const [filter, setFilter] = useState("전체");
   const [notice, setNotice] = useState(location.state?.notice || "");
+  const [myComments, setMyComments] = useState([]);
+  const [commentError, setCommentError] = useState("");
+  const [commentsBusy, setCommentsBusy] = useState(true);
 
   useEffect(() => {
     if (!authReady || !session?.userId) return undefined;
@@ -30,6 +34,28 @@ export function MyPage() {
       })
       .finally(() => {
         if (!cancelled) setBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, session?.userId]);
+
+  useEffect(() => {
+    if (!authReady || !session?.userId) return undefined;
+    let cancelled = false;
+    setCommentsBusy(true);
+    listMyComments()
+      .then((list) => {
+        if (!cancelled) {
+          setMyComments(list);
+          setCommentError("");
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) setCommentError(e?.message || "내가 단 댓글을 불러오지 못했습니다.");
+      })
+      .finally(() => {
+        if (!cancelled) setCommentsBusy(false);
       });
     return () => {
       cancelled = true;
@@ -127,6 +153,39 @@ export function MyPage() {
           })}
         </ul>
       )}
+      <div className="mt-10">
+        <h2 className="text-xl font-semibold text-navy-950">내가 단 댓글</h2>
+        <p className="mt-2 text-sm leading-[1.65] text-slate-600">이 계정으로 작성한 댓글과 답글입니다.</p>
+        {commentError ? <p className="mt-4 text-sm text-red-800">{commentError}</p> : null}
+        {commentsBusy ? <p className="mt-4 text-slate-600">댓글을 불러오는 중입니다.</p> : null}
+        {!commentsBusy && !commentError && myComments.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-slate-600">아직 단 댓글이 없습니다.</p>
+        ) : null}
+        {!commentsBusy && myComments.length > 0 ? (
+          <ul className="mt-4 space-y-3">
+            {myComments.map((row) => (
+              <li key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  {row.post_public ? (
+                    <Link to={`/posts/${row.post_id}?view=comments`} className="text-lg font-semibold text-navy-900">{row.post_title || "게시글"}</Link>
+                  ) : (
+                    <p className="text-lg font-semibold text-navy-900">{row.post_title || "게시글"}</p>
+                  )}
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[13px] text-slate-700">
+                    {row.deleted ? "삭제됨" : row.is_private ? "비공개" : "공개"}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-slate-600">
+                  {formatDateTime(row.created_at)}
+                  {row.parent_id ? " · 답글" : " · 댓글"}
+                  {row.post_public ? "" : " · 지금은 공개 글이 아닙니다"}
+                </p>
+                <p className="mt-3 whitespace-pre-wrap text-base leading-[1.65] text-slate-800">{row.deleted ? "삭제된 댓글입니다." : row.body}</p>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </section>
   );
 }
