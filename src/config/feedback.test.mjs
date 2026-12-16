@@ -18,5 +18,5 @@ const resultsStart = home.indexOf('id="experience-results"');
 assert.ok(resultsStart >= 0);
 assert.doesNotMatch(home, /<FeedbackLink\b/);
 assert.doesNotMatch(home, /의견 남기기/);
-assert.match(detail, /\{post.title\}<\/h1>\s*<FeedbackLink/);
-assert.match(detail, /<FeedbackLink \/>\s*<\/article>/);
+assert.doesNotMatch(detail, /<FeedbackLink\b/);
+assert.doesNotMatch(detail, /의견 남기기/);
