@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { BookmarkIcon, EyeIcon, HeartIcon } from "./Icons";
 
 export function EngagementBar({
@@ -8,6 +9,7 @@ export function EngagementBar({
   bookmarked,
   onLike,
   onBookmark,
+  commentTo,
   compact = false,
 }) {
   return (
@@ -30,12 +32,21 @@ export function EngagementBar({
         <HeartIcon filled={liked} />
         <span>{likes}</span>
       </button>
-      <span className="inline-flex items-center gap-1" title="댓글">
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
-          <path fill="currentColor" d="M5 5.5h14a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H9.2L5 20.2V5.5Z" />
-        </svg>
-        <span>{comments}</span>
-      </span>
+      {commentTo ? (
+        <Link to={commentTo} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-slate-50" aria-label="댓글 창으로 이동">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
+            <path fill="currentColor" d="M5 5.5h14a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H9.2L5 20.2V5.5Z" />
+          </svg>
+          <span>{comments}</span>
+        </Link>
+      ) : (
+        <span className="inline-flex items-center gap-1" title="댓글">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4">
+            <path fill="currentColor" d="M5 5.5h14a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H9.2L5 20.2V5.5Z" />
+          </svg>
+          <span>{comments}</span>
+        </span>
+      )}
       <button
         type="button"
         onClick={(e) => {

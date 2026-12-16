@@ -95,6 +95,14 @@ export function PostDetailPage() {
   const lastViewAttempt = useRef(null);
 
   useEffect(() => {
+    if (location.state?.scrollTo !== "comments") return undefined;
+    const node = document.getElementById("comments");
+    if (!node) return undefined;
+    node.scrollIntoView({ behavior: "smooth", block: "start" });
+    return undefined;
+  }, [location.state, post?.id]);
+
+  useEffect(() => {
     if (!app.session?.isCampusMember || !post || !isPublicPost(post)) return undefined;
     return watchPostMedia(
       post.id,

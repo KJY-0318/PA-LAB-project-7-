@@ -291,7 +291,7 @@ export function CommentSection({ postId, highlightId = "", onCount }) {
   const highlighted = comments.find((row) => row.id === highlightId);
 
   return (
-    <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <section id="comments" className="scroll-mt-6 space-y-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-navy-900">댓글</h2>
         <div className="flex gap-2">
