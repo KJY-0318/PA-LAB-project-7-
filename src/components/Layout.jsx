@@ -72,11 +72,11 @@ export function Layout() {
               <span className="px-3 py-2 text-[15px] font-semibold text-[#0D2B55]">확인 중</span>
             ) : isAdmin ? (
               <>
-                <NavLink to="/admin" className={adminNavClass}>
-                  <NavLabel icon={icons.admin}>관리자 페이지</NavLabel>
-                </NavLink>
                 <NavLink to="/mypage" className={navClass}>
                   <NavLabel icon={icons.person}>마이페이지</NavLabel>
+                </NavLink>
+                <NavLink to="/admin" className={adminNavClass}>
+                  <NavLabel icon={icons.admin}>관리자 페이지</NavLabel>
                 </NavLink>
                 <button
                   type="button"
