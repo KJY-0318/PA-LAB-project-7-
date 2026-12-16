@@ -32,7 +32,8 @@ const CAREER_VALUES = new Set(CAREER_FILTERS.map((item) => item.value));
 const ACTIVITY_VALUES = new Set(ACTIVITY_FILTERS.map((item) => item.value));
 
 function filtersFromParams(params) {
-  const tab = params.get("tab") === "학교생활경험" ? "학교생활경험" : "합격수기";
+  const requested = params.get("tab");
+  const tab = requested === "합격수기" || requested === "학교생활경험" ? requested : "전체";
   const query = params.get("q") ?? "";
   const requestedField = params.get("field") || "";
   const requestedSubtype = params.get("subtype") || "";
@@ -55,7 +56,7 @@ function paramsFromFilters(filters, sort, sortChosen) {
   const next = new URLSearchParams();
   const query = filters.query.trim();
   if (query) next.set("q", query);
-  if (filters.tab) next.set("tab", filters.tab);
+  if (filters.tab && filters.tab !== "전체") next.set("tab", filters.tab);
   if (filters.tab === "합격수기" && filters.careerField) next.set("field", filters.careerField);
   if (filters.tab === "학교생활경험" && filters.subtype) next.set("subtype", filters.subtype);
   for (const tag of selectedTags(filters.tags)) next.append("tag", tag);
@@ -113,7 +114,7 @@ export function HomePage() {
   }
 
   function resetAll() {
-    const empty = { query: "", scope: "all", tab: "합격수기", careerField: "", subtype: "", tags: [] };
+    const empty = { query: "", scope: "all", tab: "전체", careerField: "", subtype: "", tags: [] };
     setDraft(empty);
     setParams(new URLSearchParams(), { replace: true });
   }
@@ -127,7 +128,7 @@ export function HomePage() {
   const draftDirty = Boolean(
     normalizeQuery(draft.query) ||
       draft.scope !== "all" ||
-      draft.tab !== "합격수기" ||
+      draft.tab !== "전체" ||
       draft.careerField ||
       draft.subtype ||
       draft.tags.length
@@ -137,7 +138,7 @@ export function HomePage() {
     filters.query.trim() ? `검색어: ${filters.query.trim()}` : null,
     filters.careerField ? `진로: ${CAREER_FILTERS.find((item) => item.value === filters.careerField)?.label || filters.careerField}` : null,
     filters.subtype ? `활동: ${ACTIVITY_FILTERS.find((item) => item.value === filters.subtype)?.label || filters.subtype}` : null,
-    `글 종류: ${filters.tab}`,
+    filters.tab !== "전체" ? `글 종류: ${filters.tab}` : null,
     filters.tags.length ? `태그: ${filters.tags.map((tag) => `#${tag}`).join(" ")}` : null,
   ].filter(Boolean);
 
@@ -192,6 +193,34 @@ export function HomePage() {
                 />
               </div>
             </div>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="block text-[13px] font-semibold text-[#0D2B55]">
+                정보 유형
+                <select
+                  className="mt-1 h-10 w-full rounded-lg border border-[#b9d4f5] bg-white px-2 text-[14px] font-normal text-[#183153]"
+                  value={draft.tab}
+                  onChange={(e) => applyNow({ tab: e.target.value })}
+                >
+                  <option value="전체">전체</option>
+                  {EXPERIENCE_TYPES.map((type) => (
+                    <option key={type} value={type}>{type}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-[13px] font-semibold text-[#0D2B55]">
+                {draft.tab === "학교생활경험" ? "활동 유형" : "진로 분야"}
+                <select
+                  className="mt-1 h-10 w-full rounded-lg border border-[#b9d4f5] bg-white px-2 text-[14px] font-normal text-[#183153] disabled:bg-[#f8fafc] disabled:text-[#94a3b8]"
+                  value={draft.tab === "학교생활경험" ? draft.subtype : draft.tab === "합격수기" ? draft.careerField : ""}
+                  disabled={draft.tab === "전체"}
+                  onChange={(e) => applyNow(draft.tab === "학교생활경험" ? { subtype: e.target.value } : { careerField: e.target.value })}
+                >
+                  {(draft.tab === "학교생활경험" ? ACTIVITY_FILTERS : draft.tab === "합격수기" ? CAREER_FILTERS : [{ label: "전체", value: "" }]).map((item) => (
+                    <option key={item.label} value={item.value}>{item.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
             {tagPool.length ? (
               <div className="mt-4 border-t border-[#d5e2f2] pt-4">
                 <p className="text-[13px] font-semibold text-[#0D2B55]">인기 태그</p>
@@ -227,43 +256,6 @@ export function HomePage() {
               </button>
             </div>
           </form>
-        </div>
-      </section>
-      <section className="mx-auto box-border max-w-[1400px] px-4 py-6 md:px-6 lg:px-12">
-        <h2 className="text-xl font-semibold text-navy-900">둘러보기</h2>
-        <div className="mt-3 flex gap-2" role="tablist" aria-label="둘러보기">
-          {EXPERIENCE_TYPES.map((type) => {
-            const selected = draft.tab === type;
-            return (
-              <button
-                key={type}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => applyNow({ tab: type })}
-                className={`h-9 rounded-lg px-4 text-[15px] ${selected ? "bg-[#0D2B55] text-white" : "bg-[#eef4fc] text-[#0D2B55]"}`}
-              >
-                {type}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {(draft.tab === "학교생활경험" ? ACTIVITY_FILTERS : CAREER_FILTERS).map((item) => {
-            const selected = draft.tab === "학교생활경험" ? draft.subtype === item.value : draft.careerField === item.value;
-            return (
-              <button
-                key={item.label}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => applyNow(draft.tab === "학교생활경험" ? { subtype: item.value } : { careerField: item.value })}
-                className={`flex items-center justify-between rounded-xl border bg-white px-4 py-3 text-left text-[15px] text-[#183153] transition hover:border-[#0D2B55] hover:bg-[#f4f8fd] ${selected ? "border-[#0D2B55] bg-[#eef4fc] font-semibold text-[#0D2B55]" : "border-slate-200"}`}
-              >
-                <span>{item.label}</span>
-                <span aria-hidden="true" className="text-lg text-[#0D2B55]">›</span>
-              </button>
-            );
-          })}
         </div>
       </section>
       <section id="experience-results" className="mx-auto box-border max-w-[1400px] scroll-mt-4 space-y-5 border-t border-slate-200 px-4 py-6 md:px-6 lg:px-12">
