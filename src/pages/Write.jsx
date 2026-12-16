@@ -113,7 +113,7 @@ export function WritePage() {
     if (!editId) {
       setForm({
         title: "",
-        experienceType: "합격수기",
+        experienceType: "",
         careerField: "",
         experienceSubtype: "",
         preparationPeriod: "6개월~1년",
@@ -402,6 +402,10 @@ export function WritePage() {
       setError("제목과 본문을 입력해 주세요.");
       return;
     }
+    if (!EXPERIENCE_TYPES.includes(form.experienceType)) {
+      setError("경험 유형을 선택해 주세요.");
+      return;
+    }
     if (form.experienceType === "합격수기" && !CAREER_CHOICES.some((item) => item.value === form.careerField)) {
       setError("진로 분야를 선택해 주세요.");
       return;
@@ -643,6 +647,7 @@ export function WritePage() {
                 setUnsaved(true);
               }}
             >
+              <option value="">경험 유형을 선택해 주세요</option>
               {EXPERIENCE_TYPES.map((type) => (
                 <option key={type} value={type}>{type}</option>
               ))}
@@ -658,7 +663,7 @@ export function WritePage() {
                 ))}
               </select>
             </label>
-          ) : (
+          ) : form.experienceType === "학교생활경험" ? (
             <label className="block text-sm font-medium text-navy-900">
               활동 분야
               <select className={field} value={form.experienceSubtype} onChange={(e) => set("experienceSubtype", e.target.value)}>
@@ -668,7 +673,7 @@ export function WritePage() {
                 ))}
               </select>
             </label>
-          )}
+          ) : null}
           <label className="block text-sm font-medium text-navy-900">
             준비기간
             <select className={field} value={form.preparationPeriod} onChange={(e) => set("preparationPeriod", e.target.value)}>
