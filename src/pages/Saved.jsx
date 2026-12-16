@@ -12,7 +12,7 @@ export function SavedPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-2xl font-bold text-navy-950">저장한 글</h1>
+      <h1 className="text-2xl font-bold text-navy-950">북마크</h1>
       <p className="mt-2 text-base leading-[1.65] text-slate-600">
         북마크는 이 브라우저에만 저장됩니다. 다른 기기나 다른 브라우저와는 자동으로 연동되지 않습니다.
       </p>
@@ -22,7 +22,7 @@ export function SavedPage() {
       <div className="mt-6">
         {saved.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-slate-600">
-            아직 저장한 게시글이 없습니다.
+            아직 북마크한 글이 없습니다.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

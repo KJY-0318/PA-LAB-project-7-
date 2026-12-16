@@ -26,7 +26,7 @@ export function Layout() {
                   경험정보 등록하기
                 </NavLink>
                 <NavLink to="/saved" className={navClass}>
-                  저장한 글
+                  북마크
                 </NavLink>
               </>
             ) : null}
