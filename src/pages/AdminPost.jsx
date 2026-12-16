@@ -10,11 +10,34 @@ import { DeletePostButton } from "../components/DeletePostButton";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote, watchPostMedia } from "../lib/postMedia";
 import { catalogHttpReason } from "../domain/photoReason";
-import { REVIEW_STATUSES } from "../data/constants";
+import { CAREER_FIELDS, EXPERIENCE_TYPES, REVIEW_STATUSES } from "../data/constants";
 import { displayAuthor, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
 
 const input = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base leading-[1.65]";
+const CAREER_CHOICES = [
+  { label: "공무원", value: "공무원" },
+  { label: "공기업", value: "공기업" },
+  { label: "사기업", value: "사기업" },
+  { label: "전문직", value: "전문직" },
+  { label: "대학원", value: "대학원 진학" },
+  { label: "기타", value: "기타" },
+];
+const ACTIVITY_CHOICES = [
+  { label: "인턴", value: "인턴십" },
+  { label: "공모전", value: "공모전" },
+  { label: "대외활동", value: "대외활동" },
+  { label: "교환학생", value: "교환학생" },
+  { label: "현장실습", value: "현장실습" },
+  { label: "동아리·학회", value: "동아리 및 학회" },
+  { label: "봉사활동", value: "봉사활동" },
+  { label: "기타", value: "기타" },
+];
+
+function withStoredChoice(choices, stored) {
+  if (!stored || choices.some((item) => item.value === stored)) return choices;
+  return [{ label: stored, value: stored }, ...choices];
+}
 const readingInput = "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-3 text-[17px] leading-[1.8] text-slate-900 sm:text-[18px]";
 
 export function AdminPostPage() {
@@ -28,6 +51,9 @@ export function AdminPostPage() {
   const [status, setStatus] = useState(post?.reviewStatus ?? "검토대기");
   const [reason, setReason] = useState(post?.reviewReason ?? "");
   const [title, setTitle] = useState(post?.title ?? "");
+  const [experienceType, setExperienceType] = useState(post?.experienceType ?? "");
+  const [careerField, setCareerField] = useState(post?.careerField ?? "");
+  const [experienceSubtype, setExperienceSubtype] = useState(post?.experienceSubtype ?? "");
   const [content, setContent] = useState(post?.content ?? "");
   const [preparationProcess, setPreparationProcess] = useState(post?.preparationProcess ?? "");
   const [difficulties, setDifficulties] = useState(post?.difficulties ?? "");
@@ -57,6 +83,9 @@ export function AdminPostPage() {
     setStatus(post.reviewStatus);
     setReason(post.reviewReason ?? "");
     setTitle(post.title);
+    setExperienceType(post.experienceType || "");
+    setCareerField(post.careerField || "");
+    setExperienceSubtype(post.experienceSubtype || "");
     setContent(post.content);
     setPreparationProcess(post.preparationProcess ?? "");
     setDifficulties(post.difficulties ?? "");
@@ -113,7 +142,13 @@ export function AdminPostPage() {
           ? "공개동의가 없는 게시글은 승인할 수 없습니다."
           : (nextStatus === "반려" || nextStatus === "수정 요청") && !reason.trim()
             ? `${nextStatus} 처리할 때는 사유를 입력해야 합니다.`
-            : null;
+            : !EXPERIENCE_TYPES.includes(experienceType)
+              ? "경험 유형을 선택해 주세요."
+              : experienceType === "합격수기" && !CAREER_FIELDS.includes(careerField)
+                ? "진로 분야를 선택해 주세요."
+                : experienceType === "학교생활경험" && !experienceSubtype
+                  ? "활동 분야를 선택해 주세요."
+                  : null;
     if (err) {
       setMsg(err);
       return;
@@ -121,6 +156,9 @@ export function AdminPostPage() {
     try {
       await savePost(post, {
         title,
+        experienceType,
+        careerField: experienceType === "학교생활경험" && !CAREER_FIELDS.includes(careerField) ? "기타" : careerField,
+        experienceSubtype: experienceType === "합격수기" && !experienceSubtype ? "기타" : experienceSubtype,
         content,
         preparationProcess,
         difficulties,
@@ -235,9 +273,48 @@ export function AdminPostPage() {
       ) : null}
 
       <ContentSection title="기본 경험정보" tone="muted">
-        <dl className="grid gap-2 text-sm leading-[1.65] text-slate-700 sm:grid-cols-2">
-          <div>글 종류: {post.experienceType || "미입력"}</div>
-          <div>진로 분야: {post.careerField || "미입력"}</div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm font-medium text-navy-900">
+            경험 유형
+            <select
+              className={input}
+              value={experienceType}
+              onChange={(e) => {
+                const next = e.target.value;
+                setExperienceType(next);
+                if (next === "합격수기") setCareerField("");
+                if (next === "학교생활경험") setExperienceSubtype("");
+              }}
+            >
+              <option value="">경험 유형을 선택해 주세요</option>
+              {EXPERIENCE_TYPES.map((type) => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </label>
+          {experienceType === "합격수기" ? (
+            <label className="block text-sm font-medium text-navy-900">
+              진로 분야
+              <select className={input} value={careerField} onChange={(e) => setCareerField(e.target.value)}>
+                <option value="">진로 분야를 선택해 주세요</option>
+                {withStoredChoice(CAREER_CHOICES, careerField).map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+          ) : experienceType === "학교생활경험" ? (
+            <label className="block text-sm font-medium text-navy-900">
+              활동 분야
+              <select className={input} value={experienceSubtype} onChange={(e) => setExperienceSubtype(e.target.value)}>
+                <option value="">활동 분야를 선택해 주세요</option>
+                {withStoredChoice(ACTIVITY_CHOICES, experienceSubtype).map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+        <dl className="mt-4 grid gap-2 text-sm leading-[1.65] text-slate-700 sm:grid-cols-2">
           <div>준비기간: {post.preparationPeriod || "미입력"}</div>
           <div>작성자가 입력한 이름: {post.authorName || "미입력"}</div>
           <div>작성자 정보 공개 동의: {post.authorProfileConsent || "기록 없음"}</div>

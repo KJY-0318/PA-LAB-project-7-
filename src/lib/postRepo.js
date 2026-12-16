@@ -465,6 +465,12 @@ export async function updateReview(post, patch) {
     reviewed_at: today(),
   };
   if (!sameText(patch.title, post.title)) changes.title = patch.title;
+  if (patch.experienceType && !sameText(patch.experienceType, post.experienceType)) changes.experience_type = patch.experienceType;
+  if (patch.careerField && !sameText(patch.careerField, post.careerField)) changes.career_field = patch.careerField;
+  if (patch.experienceSubtype && !sameText(patch.experienceSubtype, post.experienceSubtype)) {
+    changes.experience_subtype = patch.experienceSubtype;
+    changes.campus_experience_kind = patch.experienceType === "학교생활경험" ? patch.experienceSubtype : "";
+  }
   if (!sameText(patch.content, post.content)) changes.content = patch.content;
   if (!sameText(patch.preparationProcess, post.preparationProcess)) changes.preparation_process = patch.preparationProcess ?? "";
   if (!sameText(patch.difficulties, post.difficulties)) changes.difficulties = patch.difficulties ?? "";
