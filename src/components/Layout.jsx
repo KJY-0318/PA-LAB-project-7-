@@ -7,6 +7,15 @@ const navClass = ({ isActive }) =>
     isActive ? "bg-[#559CFF]/15" : "hover:bg-slate-100"
   }`;
 
+function NavLabel({ emoji, children }) {
+  return (
+    <>
+      <span aria-hidden="true">{emoji} </span>
+      {children}
+    </>
+  );
+}
+
 export function Layout() {
   const { isAdmin, session, signOut, store, authReady } = useApp();
   const canUse = Boolean(session?.isCampusMember);
@@ -23,10 +32,10 @@ export function Layout() {
             {canUse ? (
               <>
                 <NavLink to="/register" className={navClass}>
-                  경험정보 등록하기
+                  <NavLabel emoji="📝">경험정보 등록하기</NavLabel>
                 </NavLink>
                 <NavLink to="/saved" className={navClass}>
-                  북마크
+                  <NavLabel emoji="🔖">북마크</NavLabel>
                 </NavLink>
               </>
             ) : null}
@@ -35,10 +44,10 @@ export function Layout() {
             ) : isAdmin ? (
               <>
                 <NavLink to="/admin" className={navClass}>
-                  관리자 페이지
+                  <NavLabel emoji="📋">관리자 페이지</NavLabel>
                 </NavLink>
                 <NavLink to="/mypage" className={navClass}>
-                  마이페이지
+                  <NavLabel emoji="👤">마이페이지</NavLabel>
                 </NavLink>
                 <span className="px-2 text-[13px] font-semibold text-[#0D2B55]">관리자</span>
                 <button
@@ -49,13 +58,13 @@ export function Layout() {
                     navigate("/");
                   }}
                 >
-                  로그아웃
+                  <NavLabel emoji="🚪">로그아웃</NavLabel>
                 </button>
               </>
             ) : session?.userId && canUse ? (
               <>
                 <NavLink to="/mypage" className={navClass}>
-                  마이페이지
+                  <NavLabel emoji="👤">마이페이지</NavLabel>
                 </NavLink>
                 <button
                   type="button"
@@ -65,12 +74,12 @@ export function Layout() {
                     navigate("/");
                   }}
                 >
-                  로그아웃
+                  <NavLabel emoji="🚪">로그아웃</NavLabel>
                 </button>
               </>
             ) : (
               <NavLink to="/login" className={navClass}>
-                로그인
+                <NavLabel emoji="🔑">로그인</NavLabel>
               </NavLink>
             )}
           </nav>
