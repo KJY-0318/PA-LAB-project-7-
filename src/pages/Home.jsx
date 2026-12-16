@@ -13,6 +13,7 @@ const CAREER_FILTERS = [
   { label: "공무원", value: "공무원" },
   { label: "공기업", value: "공기업" },
   { label: "사기업", value: "사기업" },
+  { label: "전문직", value: "전문직" },
   { label: "대학원", value: "대학원 진학" },
   { label: "기타", value: "기타" },
 ];
@@ -98,7 +99,7 @@ export function HomePage() {
 
   const publicPosts = useMemo(() => store.posts.filter(isPublicPost), [store.posts]);
   const typeOptions = EXPERIENCE_TYPES;
-  const tagPool = useMemo(() => popularTags(publicPosts).slice(0, 8), [publicPosts]);
+  const tagPool = useMemo(() => popularTags(publicPosts).slice(0, 10), [publicPosts]);
   const results = useMemo(
     () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf, viewsOf, filters.query, filters.scope, filters.tags),
     [publicPosts, filters.query, filters.scope, filters.tab, filters.careerField, filters.subtype, tagKey, filters.sort, likesOf, viewsOf]
@@ -180,7 +181,7 @@ export function HomePage() {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => applyNow({ careerField: field.value })}
-                      className={`h-10 shrink-0 rounded-lg px-3 text-[14px] ${selected ? "bg-[#0D2B55] text-white" : "bg-[#eef4fc] text-[#0D2B55]"}`}
+                      className={`h-7 shrink-0 rounded-lg px-3 text-[14px] ${selected ? "bg-[#0D2B55] text-white" : "bg-[#eef4fc] text-[#0D2B55]"}`}
                     >
                       {field.label}
                     </button>
@@ -199,7 +200,7 @@ export function HomePage() {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => applyNow({ tab: type })}
-                      className={`rounded-full px-3 py-1.5 text-[14px] ${selected ? "bg-[#559CFF] text-white" : "bg-white text-[#183153] ring-1 ring-[#b9d4f5]"}`}
+                      className={`rounded-full px-3 py-0.5 text-[14px] ${selected ? "bg-[#559CFF] text-white" : "bg-white text-[#183153] ring-1 ring-[#b9d4f5]"}`}
                     >
                       {type}
                     </button>
@@ -219,7 +220,7 @@ export function HomePage() {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleTag(tag)}
-                        className={`rounded-full px-2.5 py-1 text-[13px] ${selected ? "bg-[#0D2B55] text-white" : "bg-slate-100 text-slate-700"}`}
+                        className={`rounded-full px-2.5 py-px text-[13px] leading-5 ${selected ? "bg-[#0D2B55] text-white" : "bg-slate-100 text-slate-700"}`}
                       >
                         #{tag}
                       </button>
