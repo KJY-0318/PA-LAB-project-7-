@@ -1,5 +1,5 @@
 import { FeedbackLink } from "../components/FeedbackLink";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { CommentSection } from "../components/CommentSection";
 import { ContentSection, PreWrap } from "../components/ContentSection";
@@ -94,12 +94,17 @@ export function PostDetailPage() {
   const [photoError, setPhotoError] = useState("");
   const lastViewAttempt = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (location.state?.scrollTo !== "comments") return undefined;
-    const node = document.getElementById("comments");
-    if (!node) return undefined;
-    node.scrollIntoView({ behavior: "smooth", block: "start" });
-    return undefined;
+    const jump = () => {
+      const node = document.getElementById("comments");
+      if (!node) return;
+      const top = node.getBoundingClientRect().top + window.scrollY - 16;
+      window.scrollTo(0, top);
+    };
+    jump();
+    const frame = requestAnimationFrame(jump);
+    return () => cancelAnimationFrame(frame);
   }, [location.state, post?.id]);
 
   useEffect(() => {

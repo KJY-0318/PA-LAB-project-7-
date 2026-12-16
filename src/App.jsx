@@ -87,7 +87,7 @@ function ScrollManager() {
     const prevPostId = PUBLIC_POST.exec(prev)?.[1];
 
     if (postId) {
-      if (postId !== prevPostId) scrollWindow(0);
+      if (postId !== prevPostId && location.state?.scrollTo !== "comments") scrollWindow(0);
     } else if (prevPostId) {
       const saved = positions.current.get(path + location.search);
       if (typeof saved === "number") scrollWindow(saved);
@@ -99,7 +99,7 @@ function ScrollManager() {
       }
       prevPath.current = location.pathname;
     };
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.search, location.state]);
 
   return null;
 }
