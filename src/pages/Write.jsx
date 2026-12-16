@@ -653,17 +653,7 @@ export function WritePage() {
               ))}
             </select>
           </label>
-          {form.experienceType === "합격수기" ? (
-            <label className="block text-sm font-medium text-navy-900">
-              진로 분야
-              <select className={field} value={form.careerField} onChange={(e) => set("careerField", e.target.value)}>
-                <option value="">진로 분야를 선택해 주세요</option>
-                {withStoredChoice(CAREER_CHOICES, form.careerField).map((item) => (
-                  <option key={item.value} value={item.value}>{item.label}</option>
-                ))}
-              </select>
-            </label>
-          ) : form.experienceType === "학교생활경험" ? (
+          {form.experienceType === "학교생활경험" ? (
             <label className="block text-sm font-medium text-navy-900">
               활동 분야
               <select className={field} value={form.experienceSubtype} onChange={(e) => set("experienceSubtype", e.target.value)}>
@@ -673,7 +663,22 @@ export function WritePage() {
                 ))}
               </select>
             </label>
-          ) : null}
+          ) : (
+            <label className="block text-sm font-medium text-navy-900">
+              진로 분야
+              <select
+                className={`${field} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400`}
+                value={form.experienceType === "합격수기" ? form.careerField : ""}
+                disabled={form.experienceType !== "합격수기"}
+                onChange={(e) => set("careerField", e.target.value)}
+              >
+                <option value="">{form.experienceType === "합격수기" ? "진로 분야를 선택해 주세요" : "경험 유형을 먼저 선택해 주세요"}</option>
+                {form.experienceType === "합격수기" ? withStoredChoice(CAREER_CHOICES, form.careerField).map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                )) : null}
+              </select>
+            </label>
+          )}
           <label className="block text-sm font-medium text-navy-900">
             준비기간
             <select className={field} value={form.preparationPeriod} onChange={(e) => set("preparationPeriod", e.target.value)}>
