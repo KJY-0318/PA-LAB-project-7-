@@ -206,14 +206,14 @@ export function HomePage() {
                 </svg>
               </button>
             </div>
-            <div className={`mt-2 grid grid-cols-1 gap-2 ${draft.tab === "전체" ? "" : "sm:grid-cols-2"}`}>
-              <label className="relative block">
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <label className="relative block min-w-0">
                 <span className="sr-only">정보 유형</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D2B55]">
                   <path fill="none" stroke="currentColor" strokeWidth="1.8" d="M4 7h16M4 12h16M4 17h10" />
                 </svg>
                 <select
-                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[15px] font-medium text-[#0D2B55]"
+                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[14px] font-medium text-[#0D2B55] sm:text-[15px]"
                   value={draft.tab}
                   onChange={(e) => applyNow({ tab: e.target.value })}
                 >
@@ -224,24 +224,21 @@ export function HomePage() {
                 </select>
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
-              {draft.tab === "전체" ? (
-                <p className="self-center text-[15px] leading-6 text-[#183153]">합격수기나 학교생활경험을 고르면, 진로나 활동을 이어서 고를 수 있어요.</p>
-              ) : (
-              <label className="relative block">
+              <label className="relative block min-w-0">
                 <span className="sr-only">{draft.tab === "학교생활경험" ? "활동 유형" : "진로 분야"}</span>
                 <select
-                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-[15px] font-medium text-[#0D2B55]"
-                  value={draft.tab === "학교생활경험" ? draft.subtype : draft.careerField}
+                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-[14px] font-medium text-[#0D2B55] disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 sm:text-[15px]"
+                  value={draft.tab === "학교생활경험" ? draft.subtype : draft.tab === "합격수기" ? draft.careerField : ""}
+                  disabled={draft.tab === "전체"}
                   onChange={(e) => applyNow(draft.tab === "학교생활경험" ? { subtype: e.target.value } : { careerField: e.target.value })}
                 >
-                  <option value="">{draft.tab === "학교생활경험" ? "어떤 활동인지 골라 보세요" : "보고 싶은 진로를 골라 보세요"}</option>
+                  <option value="">{draft.tab === "전체" ? "유형을 먼저 고르세요" : draft.tab === "학교생활경험" ? "어떤 활동인지 골라 보세요" : "보고 싶은 진로를 골라 보세요"}</option>
                   {(draft.tab === "학교생활경험" ? ACTIVITY_FILTERS : CAREER_FILTERS).filter((item) => item.value).map((item) => (
                     <option key={item.label} value={item.value}>{item.label}</option>
                   ))}
                 </select>
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
-              )}
             </div>
             {tagPool.length ? (
               <div className="mt-2 border-t border-[#d5e2f2] pt-2">
