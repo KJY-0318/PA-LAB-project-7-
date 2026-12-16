@@ -1,6 +1,6 @@
 -- 공개 미리보기. public_posts 와 RLS, 학내 인증 함수는 바꾸지 않습니다.
 -- 본문은 120자 한 줄만 만들고, 전체 본문 컬럼은 반환하지 않습니다.
--- 태그는 posts.tags 최대 2개입니다. AI 요약, 작성자, 사진 경로는 포함하지 않습니다.
+-- 태그는 posts.tags 전체를 반환합니다. AI 요약, 작성자, 사진 경로는 포함하지 않습니다.
 -- 운영 데이터베이스에는 적용하지 않습니다.
 
 begin;
@@ -24,7 +24,7 @@ select
     ),
     120
   ) as preview_line,
-  p.tags[1:2] as preview_tags
+  p.tags as preview_tags
 from public.posts p
 where p.consent = '동의'
   and p.review_status = '승인';

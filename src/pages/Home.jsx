@@ -1,10 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PostCard } from "../components/PostCard";
-import { EXPERIENCE_TYPES, SORTS } from "../data/constants";
+import { CAREER_FIELDS, EXPERIENCE_TYPES, SORTS } from "../data/constants";
 import { isPublicPost } from "../domain/post";
-import { POPULAR_TAG_DISPLAY_CAP, popularTagPool, visibleTagCount } from "../domain/mobileTags";
-import { SEARCH_SCOPES, applyFilters, normalizeQuery, popularTags, resolveSort, searchScope, selectedTags, sortPosts } from "../domain/search";
+import { applyFilters, normalizeQuery, popularTags, resolveSort, selectedTags, sortPosts } from "../domain/search";
 import { useApp } from "../store";
 import { FeedbackLink } from "../components/FeedbackLink";
 
@@ -13,14 +12,16 @@ const SORT_IDS = SORTS.map((item) => item.id);
 function filtersFromParams(params) {
   const tab = EXPERIENCE_TYPES.includes(params.get("tab")) ? params.get("tab") : "전체";
   const query = params.get("q") ?? "";
+  const careerField = params.get("field") || "";
+  const tags = selectedTags(params.getAll("tag"));
   return {
     query,
-    scope: searchScope(params.get("scope")),
+    scope: "all",
     tab,
-    careerField: "",
+    careerField,
     subtype: "",
-    tags: selectedTags(params.getAll("tag")).slice(0, 2),
-    sort: resolveSort(query, params.get("sort"), SORT_IDS, selectedTags(params.getAll("tag")).slice(0, 2)),
+    tags,
+    sort: resolveSort(query, params.get("sort"), SORT_IDS, tags),
     sortChosen: SORT_IDS.includes(params.get("sort")),
   };
 }
@@ -29,8 +30,8 @@ function paramsFromFilters(filters, sort, sortChosen) {
   const next = new URLSearchParams();
   const query = filters.query.trim();
   if (query) next.set("q", query);
-  if (filters.scope === "title" || filters.scope === "body") next.set("scope", filters.scope);
   if (filters.tab !== "전체") next.set("tab", filters.tab);
+  if (filters.careerField) next.set("field", filters.careerField);
   for (const tag of selectedTags(filters.tags)) next.append("tag", tag);
   if (sortChosen) next.set("sort", sort);
   return next;
@@ -40,12 +41,6 @@ export function HomePage() {
   const { store, likesOf, viewsOf } = useApp();
   const [params, setParams] = useSearchParams();
   const [heroReady, setHeroReady] = useState(true);
-  const [tagsExpanded, setTagsExpanded] = useState(false);
-  const [tagsOverflow, setTagsOverflow] = useState(false);
-  const [visibleTagSlots, setVisibleTagSlots] = useState(POPULAR_TAG_DISPLAY_CAP);
-  const tagLineRef = useRef(null);
-  const tagMeasureRef = useRef(null);
-  const moreMeasureRef = useRef(null);
   const filters = filtersFromParams(params);
   const tagKey = filters.tags.join("\n");
   const [draft, setDraft] = useState(() => filters);
@@ -60,15 +55,16 @@ export function HomePage() {
     });
   }
 
+  function applyNow(next) {
+    const merged = { ...draft, ...next, subtype: "" };
+    setDraft(merged);
+    const sort = filters.sortChosen ? filters.sort : resolveSort(merged.query, null, SORT_IDS, merged.tags);
+    setParams(paramsFromFilters(merged, sort, filters.sortChosen), { replace: true });
+  }
+
   function toggleTag(tag) {
-    setDraft((current) => {
-      const tags = selectedTags(current.tags);
-      if (tags.includes(tag)) {
-        return { ...current, subtype: "", tags: tags.filter((item) => item !== tag) };
-      }
-      if (tags.length >= 2) return current;
-      return { ...current, subtype: "", tags: [...tags, tag] };
-    });
+    const tags = selectedTags(draft.tags);
+    applyNow({ tags: tags.includes(tag) ? tags.filter((item) => item !== tag) : [...tags, tag] });
   }
 
   function commitSearch(event) {
@@ -93,28 +89,17 @@ export function HomePage() {
   }
 
   const publicPosts = useMemo(() => store.posts.filter(isPublicPost), [store.posts]);
-  const listedTags = useMemo(() => popularTags(publicPosts), [publicPosts]);
-  const tagPool = useMemo(() => popularTagPool(listedTags), [listedTags]);
-
-  useLayoutEffect(() => {
-    const line = tagLineRef.current;
-    const measure = tagMeasureRef.current;
-    if (!line || !measure) return undefined;
-    const update = () => {
-      const widths = [...measure.querySelectorAll("[data-home-tag-measure]")].map((el) => el.offsetWidth);
-      const gap = 8;
-      const full = line.clientWidth;
-      const fitAll = visibleTagCount(widths, full, gap) >= widths.length;
-      const moreWidth = moreMeasureRef.current?.offsetWidth || 0;
-      const available = fitAll ? full : Math.max(0, full - moreWidth - gap);
-      const count = fitAll ? widths.length : visibleTagCount(widths, available, gap);
-      setVisibleTagSlots(count);
-      setTagsOverflow(!fitAll);
-    };
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [tagPool]);
+  const careerOptions = useMemo(() => {
+    const present = new Set(publicPosts.map((post) => post.careerField).filter(Boolean));
+    const ordered = CAREER_FIELDS.filter((field) => present.has(field));
+    for (const field of present) if (!ordered.includes(field)) ordered.push(field);
+    return ordered;
+  }, [publicPosts]);
+  const typeOptions = useMemo(
+    () => EXPERIENCE_TYPES.filter((type) => publicPosts.some((post) => post.experienceType === type)),
+    [publicPosts],
+  );
+  const tagPool = useMemo(() => popularTags(publicPosts).slice(0, 8), [publicPosts]);
   const results = useMemo(
     () => sortPosts(applyFilters(publicPosts, filters), filters.sort, likesOf, viewsOf, filters.query, filters.scope, filters.tags),
     [publicPosts, filters.query, filters.scope, filters.tab, filters.careerField, filters.subtype, tagKey, filters.sort, likesOf, viewsOf]
@@ -127,11 +112,9 @@ export function HomePage() {
       draft.tags.length
   );
   const dirty = draftDirty || filters.sort !== "latest" || filters.sortChosen;
-  const scopeLabel = SEARCH_SCOPES.find((item) => item.id === filters.scope)?.label;
-
   const filterChips = [
     filters.query.trim() ? `검색어: ${filters.query.trim()}` : null,
-    filters.scope !== "all" ? `검색 범위: ${scopeLabel}` : null,
+    filters.careerField ? `진로: ${filters.careerField}` : null,
     filters.tab !== "전체" ? `글 종류: ${filters.tab}` : null,
     filters.tags.length ? `태그: ${filters.tags.map((tag) => `#${tag}`).join(" ")}` : null,
   ].filter(Boolean);
@@ -168,13 +151,13 @@ export function HomePage() {
               <span className="block sm:inline">나에게 필요한 정보를 찾고 나만의 경험을 공유해 보세요.</span>
             </p>
           </div>
-          <form className="mt-5 rounded-[18px] border border-white/80 bg-white/[0.88] p-3.5 text-[#183153] sm:p-4" onSubmit={commitSearch}>
+          <form className="mt-5 rounded-[18px] border border-white/80 bg-white p-3.5 text-[#183153] shadow-sm sm:p-4" onSubmit={commitSearch}>
             <label className="sr-only" htmlFor="experience-search">
               경험정보 검색
             </label>
-            <div className="flex h-11 min-w-0 items-stretch overflow-hidden rounded-md border border-slate-300 bg-white focus-within:border-accent-500">
+            <div className="flex h-12 min-w-0 items-stretch overflow-hidden rounded-xl border border-[#0D2B55]/30 bg-white focus-within:border-[#0D2B55]">
               <div className="relative min-w-0 flex-1">
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500">
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#0D2B55]">
                   <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
                   <path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                 </svg>
@@ -182,87 +165,69 @@ export function HomePage() {
                   id="experience-search"
                   value={draft.query}
                   onChange={(e) => updateDraft({ query: e.target.value })}
-                  className="h-full w-full border-0 bg-transparent pl-10 pr-2 text-base text-[#183153] outline-none placeholder:text-[#475569]"
-                  placeholder="검색어를 입력하세요"
+                  className="h-full w-full border-0 bg-transparent pl-10 pr-3 text-base text-[#183153] outline-none placeholder:text-[#475569]"
+                  placeholder="어떤 진로와 경험이 궁금하신가요?"
                 />
               </div>
-              <div className="w-px shrink-0 self-stretch bg-slate-300" aria-hidden="true" />
-              <label className="relative shrink-0">
-                <span className="sr-only">검색 범위</span>
-                <select
-                  aria-label="검색 범위"
-                  value={draft.scope}
-                  onChange={(e) => updateDraft({ scope: e.target.value })}
-                  className="h-full appearance-none bg-transparent pl-2 pr-7 text-[13px] font-medium text-[#183153] outline-none sm:pl-3 sm:text-[15px]"
-                >
-                  <option value="all">제목+본문</option>
-                  <option value="body">본문만</option>
-                  <option value="title">제목만</option>
-                </select>
-                <svg viewBox="0 0 20 20" aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500">
-                  <path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
-              </label>
             </div>
-            <div className="my-3 border-t border-[#b7c6d6]" aria-hidden="true" />
-            <div className="flex flex-wrap gap-2">
-              {["전체", ...EXPERIENCE_TYPES].map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => updateDraft({ tab: t })}
-                  className={`rounded-full px-3 py-1.5 text-[15px] ${draft.tab === t ? "bg-[#0D2B55] text-white" : "bg-white text-[#183153] ring-1 ring-[#d5dee8]"}`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-            {tagPool.length ? (
-            <div className="mt-2 sm:mt-4">
-              <p className="flex flex-wrap items-baseline gap-x-2 text-[14px] font-semibold text-[#183153]">
-                많이 등록된 태그
-                <span className="text-[12px] font-normal text-[#475569]">최대 2개 선택</span>
-              </p>
-              <div ref={tagLineRef} className="relative mt-1.5">
-                <div ref={tagMeasureRef} className="pointer-events-none invisible absolute flex gap-2" aria-hidden="true">
-                  {tagPool.map((t) => (
-                    <span key={t} data-home-tag-measure className="shrink-0 rounded-full px-3 py-1.5 text-[13px]">
-                      #{t}
-                    </span>
-                  ))}
-                </div>
-                <span ref={moreMeasureRef} className="pointer-events-none invisible absolute text-[13px] font-medium" aria-hidden="true">
-                  더보기
-                </span>
-                <div className="flex items-start gap-2">
-                  <div className={`flex min-w-0 flex-1 gap-2 ${tagsExpanded ? "flex-wrap" : "flex-nowrap"}`}>
-                    {(tagsExpanded ? tagPool : tagPool.slice(0, visibleTagSlots)).map((t) => {
-                      const selected = draft.tags.includes(t);
-                      return (
-                        <button
-                          key={t}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => toggleTag(t)}
-                          className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] ${selected ? "bg-[#0D2B55] text-white" : "bg-white text-[#183153] ring-1 ring-[#d5dee8]"}`}
-                        >
-                          #{t}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {tagsExpanded || tagsOverflow ? (
+            <div className="mt-4">
+              <p className="text-[13px] font-semibold text-[#0D2B55]">진로 분야</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {["전체", ...careerOptions].map((field) => {
+                  const selected = field === "전체" ? !draft.careerField : draft.careerField === field;
+                  return (
                     <button
+                      key={field}
                       type="button"
-                      className="shrink-0 py-1.5 text-[13px] font-medium text-navy-900 underline"
-                      onClick={() => setTagsExpanded((open) => !open)}
+                      aria-pressed={selected}
+                      onClick={() => applyNow({ careerField: field === "전체" ? "" : field })}
+                      className={`rounded-lg px-3 py-1.5 text-[14px] ${selected ? "bg-[#0D2B55] text-white" : "bg-[#eef4fc] text-[#0D2B55]"}`}
                     >
-                      {tagsExpanded ? "접기" : "더보기"}
+                      {field}
                     </button>
-                  ) : null}
-                </div>
+                  );
+                })}
               </div>
             </div>
+            <div className="mt-4 border-t border-[#d5e2f2] pt-4">
+              <p className="text-[13px] font-semibold text-[#0D2B55]">경험 유형</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {["전체", ...typeOptions].map((type) => {
+                  const selected = draft.tab === type;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => applyNow({ tab: type })}
+                      className={`rounded-full px-3 py-1.5 text-[14px] ${selected ? "bg-[#559CFF] text-white" : "bg-white text-[#183153] ring-1 ring-[#b9d4f5]"}`}
+                    >
+                      {type}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {tagPool.length ? (
+              <div className="mt-4 border-t border-[#d5e2f2] pt-4">
+                <p className="text-[13px] font-semibold text-[#0D2B55]">인기 태그</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {tagPool.map((tag) => {
+                    const selected = draft.tags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleTag(tag)}
+                        className={`rounded-full px-2.5 py-1 text-[13px] ${selected ? "bg-[#0D2B55] text-white" : "bg-slate-100 text-slate-700"}`}
+                      >
+                        #{tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             ) : null}
             <div className="mt-3 grid grid-cols-[minmax(0,38fr)_minmax(0,62fr)] gap-2.5">
               <button

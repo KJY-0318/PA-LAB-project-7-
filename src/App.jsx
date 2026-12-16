@@ -57,7 +57,7 @@ function PostLoginRedirect() {
       navigate(back, { replace: true });
       return;
     }
-    if (session?.role === "admin") navigate("/admin", { replace: true });
+    if (session?.isCampusMember) navigate("/", { replace: true });
   }, [authReady, session, navigate]);
 
   return null;

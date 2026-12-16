@@ -16,8 +16,7 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto box-border flex min-h-[90px] max-w-[1400px] items-center justify-between gap-3 px-4 py-2 md:px-6 lg:px-12">
-          <Link to="/" className="flex shrink-0 items-center gap-3" aria-label="잇고 메인페이지">
-            <img src="/gachon-logo.jpg" alt="가천대학교" className="h-8 w-auto max-w-[140px] object-contain sm:h-9 sm:max-w-[168px]" />
+          <Link to="/" className="flex shrink-0 items-center" aria-label="잇고 메인페이지">
             <img src="/itgo-logo.png" alt="잇고 ITGO" className="h-auto w-[96px] md:w-[116px]" />
           </Link>
           <nav className="flex min-w-0 flex-wrap items-center justify-end gap-x-0.5 gap-y-1">

@@ -172,7 +172,7 @@ export async function loadPostPreviews() {
         experience_subtype: row.experience_subtype,
         created_at: row.created_at,
         short_tip: row.preview_line,
-        ai_tags: row.preview_tags,
+        tags: row.tags ?? row.preview_tags ?? [],
         ai_consent: "동의",
         consent: "동의",
         review_status: "승인",

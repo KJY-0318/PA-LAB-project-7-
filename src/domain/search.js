@@ -32,7 +32,9 @@ export function postMatchesQuery(post, query, scope) {
   const selected = searchScope(scope);
   if (selected === "title") return titleHit;
   if (selected === "body") return bodyHit;
-  return titleHit || bodyHit;
+  const metaHit = [post?.careerField, post?.experienceType, post?.experienceSubtype].some((part) => includesQuery(part, q));
+  const tagHit = registeredTags(post).some((tag) => includesQuery(tag, q));
+  return titleHit || bodyHit || metaHit || tagHit;
 }
 
 export function relevanceRank(post, query, scope) {
@@ -64,7 +66,7 @@ export function selectedTags(value) {
 
 export function tagMatchCount(post, tags) {
   const selected = selectedTags(tags);
-  const have = new Set(searchableAiTags(post));
+  const have = new Set(registeredTags(post));
   return selected.filter((tag) => have.has(tag)).length;
 }
 
@@ -116,10 +118,23 @@ export function searchableAiTags(post) {
   return out;
 }
 
+export function registeredTags(post) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of post?.tags || []) {
+    const tag = String(raw ?? "").trim();
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+  }
+  return out;
+}
+
 export function popularTags(posts) {
   const counts = new Map();
   for (const post of posts || []) {
-    for (const tag of searchableAiTags(post)) {
+    for (const tag of registeredTags(post)) {
       counts.set(tag, (counts.get(tag) || 0) + 1);
     }
   }
@@ -134,7 +149,8 @@ export function applyFilters(posts, filters) {
     if (filters.careerField && post.careerField !== filters.careerField) return false;
     if (filters.subtype && post.experienceSubtype !== filters.subtype) return false;
     const tags = selectedTags(filters.tags ?? filters.tag);
-    if (tags.length && !tags.some((tag) => searchableAiTags(post).includes(tag))) return false;
+    const have = registeredTags(post);
+    if (tags.length && !tags.every((tag) => have.includes(tag))) return false;
     return postMatchesQuery(post, filters.query, filters.scope);
   });
 }

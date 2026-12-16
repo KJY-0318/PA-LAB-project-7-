@@ -20,10 +20,6 @@ export function LoginPage() {
 
   useEffect(() => {
     if (!authReady || !session?.isCampusMember) return;
-    if (session.role === "admin") {
-      navigate(from.startsWith("/admin") ? from : "/admin", { replace: true });
-      return;
-    }
     const next = !from || from.startsWith("/login") ? "/" : from;
     navigate(next, { replace: true });
   }, [authReady, session, from, navigate]);
