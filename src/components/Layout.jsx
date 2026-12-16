@@ -125,13 +125,22 @@ export function Layout() {
         ) : null}
         <Outlet />
       </main>
-      <footer className="mt-auto border-t border-slate-200 bg-white">
-        <div className="mx-auto box-border max-w-[1400px] px-4 py-8 text-[15px] leading-[1.65] text-slate-600 md:px-6 lg:px-12">
-          <p className="font-medium text-navy-900">가천대학교 행정학과 P-실무프로젝트 7조 프로토타입</p>
-          <p className="mt-2 leading-[1.65]">
-            본 사이트는 수업 과제로 제작된 가천대학교 구성원 전용 경험정보 플랫폼입니다. 가천대학교 공식 홈페이지나 공식 운영
-            서비스가 아닙니다. 관리자 승인 후 학내 구성원에게 공개된 글만 인증 사용자에게 보이며, 북마크는 이 브라우저에만 저장됩니다.
+      <footer className="mt-auto border-t border-slate-200 bg-[#f6f7f9]">
+        <div className="mx-auto box-border max-w-[1400px] px-4 py-5 md:px-6 lg:px-12">
+          <p className="text-[11px] leading-5 text-slate-500">잇고(ITGO) · 가천대학교 행정학과 경험정보 통합 플랫폼 · P-실무프로젝트 7조</p>
+          <p className="mt-1 max-w-5xl text-[11px] leading-5 text-slate-500">
+            본 사이트는 수업 과제로 제작된 가천대학교 구성원 전용 서비스입니다. 가천대학교 공식 홈페이지나 공식 운영 서비스가 아닙니다. 관리자 승인 후 학내 구성원에게 공개된 글만 인증 사용자에게 보이며, 북마크는 이 브라우저에만 저장됩니다.
           </p>
+          <div className="mt-3 flex flex-col gap-2 border-t border-slate-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[11px] tracking-wide text-slate-400">© {new Date().getFullYear()} 가천대학교 행정학과 P-실무프로젝트 7조 · 개발 김제윤</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {["학내 전용", "관리자 승인", "구성원 인증"].map((label) => (
+                <li key={label} className="rounded-sm border border-slate-300 px-1.5 py-0.5 text-[10px] font-medium tracking-tight text-slate-500">
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </footer>
     </div>
