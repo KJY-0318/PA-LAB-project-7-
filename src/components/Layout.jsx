@@ -3,21 +3,21 @@ import { useEffect, useState } from "react";
 import { useApp } from "../store";
 
 const navClass = ({ isActive }) =>
-  `inline-flex items-center whitespace-nowrap rounded-md border border-[#d5e2f2] px-1.5 py-1 text-[12px] font-semibold leading-none text-[#0D2B55] transition sm:px-3 sm:py-2 sm:text-[15px] sm:leading-snug ${
+  `inline-flex items-center whitespace-nowrap rounded-md border border-[#d5e2f2] px-2 py-1.5 text-[13px] font-semibold leading-none text-[#0D2B55] transition sm:px-3 sm:py-2 sm:text-[15px] sm:leading-snug ${
     isActive ? "border-[#0D2B55] bg-[#559CFF]/15" : "hover:bg-slate-50"
   }`;
 
 const adminNavClass = ({ isActive }) =>
-  `inline-flex items-center whitespace-nowrap rounded-full bg-[#0D2B55] px-2 py-1 text-[12px] font-semibold leading-none text-white transition sm:px-3 sm:py-2 sm:text-[15px] sm:leading-snug ${
+  `inline-flex items-center whitespace-nowrap rounded-full bg-[#0D2B55] px-2.5 py-1.5 text-[13px] font-semibold leading-none text-white transition sm:px-3 sm:py-2 sm:text-[15px] sm:leading-snug ${
     isActive ? "ring-2 ring-[#559CFF] ring-offset-2" : "hover:bg-[#16386e]"
   }`;
 
 const actionClass =
-  "inline-flex items-center whitespace-nowrap rounded-md border border-[#d5e2f2] px-1.5 py-1 text-[12px] font-semibold leading-none text-[#0D2B55] hover:bg-slate-50 sm:px-3 sm:py-2 sm:text-[15px] sm:leading-snug";
+  "inline-flex items-center whitespace-nowrap rounded-md border border-[#d5e2f2] px-2 py-1.5 text-[13px] font-semibold leading-none text-[#0D2B55] hover:bg-slate-50 sm:px-3 sm:py-2 sm:text-[15px] sm:leading-snug";
 
 function LineIcon({ children }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="mr-1 h-3.5 w-3.5 shrink-0 sm:mr-1.5 sm:h-4 sm:w-4">
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="mr-1 h-4 w-4 shrink-0 sm:mr-1.5">
       {children}
     </svg>
   );
@@ -58,7 +58,7 @@ export function Layout() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto box-border flex max-w-[1400px] items-center justify-between gap-2 px-3 py-2 sm:min-h-[90px] sm:gap-3 sm:px-4 md:px-6 lg:px-12">
           <Link to="/" className="flex shrink-0 items-center" aria-label="잇고 메인페이지">
-            <img src="/itgo-logo.png" alt="잇고 ITGO" className="h-auto w-[72px] sm:w-[96px] md:w-[116px]" />
+            <img src="/itgo-logo.png" alt="잇고 ITGO" className="h-auto w-[80px] sm:w-[96px] md:w-[116px]" />
           </Link>
           <nav className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-x-0.5 sm:gap-y-1">
             {canUse ? (
