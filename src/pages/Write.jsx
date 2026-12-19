@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CAREER_TO_PASS_SUBTYPE, EXPERIENCE_TYPES, PERIODS, VISIBILITY_OPTIONS } from "../data/constants";
-import { AI_CONSENT_VERSION, authorPublicFields, validNewConsentForm } from "../domain/consent";
+import { AI_CONSENT_VERSION, acceptsAiTransfer, authorPublicFields, validNewConsentForm } from "../domain/consent";
+import { AiTransferNotice } from "../components/AiTransferNotice";
 import { PRIVACY_OPERATOR } from "../config/privacyOperator";
 import { buildSummary } from "../domain/post";
 import { deleteDraft, draftKey, readDraft, writeDraft } from "../lib/draftStore";
@@ -128,6 +129,7 @@ export function WritePage() {
         visibility: "완전 익명",
         consent: null,
         aiConsent: null,
+        aiTransferConsent: false,
         authorConsent: null,
         privacyConsent: null,
         authorName: "",
@@ -164,6 +166,7 @@ export function WritePage() {
           visibility: source.visibility || "완전 익명",
           consent: source.consent === "동의" ? "동의" : "미동의",
           aiConsent: source.ai_consent_version === AI_CONSENT_VERSION ? (source.ai_consent === "동의" ? "동의" : "미동의") : null,
+          aiTransferConsent: source.ai_consent_version === AI_CONSENT_VERSION && source.ai_consent === "동의",
           authorConsent: source.author_profile_consent === "동의" || source.author_profile_consent === "미동의" ? source.author_profile_consent : null,
           privacyConsent: null,
           authorName: source.author_name && source.author_name !== "익명" ? source.author_name : "",
@@ -261,7 +264,7 @@ export function WritePage() {
   }, [unsaved]);
 
   function set(k, v) {
-    setForm((f) => ({ ...f, [k]: v }));
+    setForm((f) => ({ ...f, ...(k === "aiConsent" ? { aiTransferConsent: false } : {}), [k]: v }));
     setFormDirty(true);
     setUnsaved(true);
   }
@@ -276,7 +279,7 @@ export function WritePage() {
   function applyDraft(row) {
     if (!row?.form) return;
     editorBoot.current = null;
-    setForm({ ...row.form, aiConsent: null });
+    setForm({ ...row.form, aiConsent: null, aiTransferConsent: false });
     setRestoreFiles(Array.isArray(row.photos) ? row.photos : []);
     setEditorEpoch((n) => n + 1);
     setDraftSavedAt(row.savedAt || "");
@@ -564,7 +567,7 @@ export function WritePage() {
       await deleteDraft(draftStorageKey);
       allowLeave.current = true;
       setUnsaved(false);
-      if (savedStatus === "승인" && form.aiConsent === "동의" && form.consent === "동의") {
+      if (savedStatus === "승인" && acceptsAiTransfer(form) && form.consent === "동의") {
         try {
           await generateAi(editId, { force: true });
         } catch (aiErr) {
@@ -853,7 +856,7 @@ export function WritePage() {
             index="③"
             title="AI 활용 및 처리 동의"
             detail={[
-              "이 글에 동의하면 관리자 승인 후 또는 승인된 글을 수정할 때 아래 내용을 OpenAI API로 전송해 요약과 검색용 태그를 자동 생성합니다.",
+              "이 글의 AI 활용과 국외 이전에 모두 동의하면 관리자 승인 후 또는 승인된 글을 수정할 때 아래 내용을 OpenAI API로 전송해 요약과 검색용 태그를 자동 생성합니다.",
               "활용 목적: 경험정보 자동 요약, 검색용 태그 생성 및 정보 탐색 편의 제공",
               "전송 항목: 제목, 경험 내용, 준비 과정, 어려웠던 점, 후배에게 전하는 말. 작성자 이름과 계정 정보, 사진은 별도로 전송하지 않습니다.",
               "생성된 요약과 태그는 저장되며, 동의한 글에 한해 학내 화면에 표시됩니다.",
@@ -867,6 +870,17 @@ export function WritePage() {
               </label>
             ))}
           </ConsentItem>
+          {form.aiConsent === "동의" && (
+            <fieldset className="min-w-0 space-y-2 rounded-lg border border-slate-200 p-3 text-sm leading-relaxed text-slate-700">
+              <legend className="px-1 font-semibold text-navy-900">AI 요약을 위한 개인정보 국외 이전 (선택)</legend>
+              <AiTransferNotice />
+              <label className="flex min-h-11 items-center gap-2 font-semibold text-navy-900">
+                <input type="checkbox" name="aiTransferConsent" className="size-4 shrink-0" checked={form.aiTransferConsent === true} onChange={(event) => set("aiTransferConsent", event.target.checked)} />
+                이 글의 개인정보 국외 이전에 동의합니다.
+              </label>
+              {!form.aiTransferConsent && <p role="status">체크하지 않고 저장하면 AI 미동의로 처리됩니다.</p>}
+            </fieldset>
+          )}
           <ConsentItem
             index="④"
             title="작성자 정보 공개 동의"

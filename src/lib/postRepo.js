@@ -7,7 +7,7 @@ import { commentCounts } from "./commentRepo";
 import { mediaCounts } from "./postMedia";
 import { getSupabase, isSupabaseConfigured, supabaseConfigError } from "./supabaseClient";
 import { readJson, writeJson } from "./storage";
-import { AI_CONSENT_VERSION, AUTHOR_PROFILE_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION, authorPublicFields, validNewConsentForm } from "../domain/consent";
+import { aiConsentPayload, AUTHOR_PROFILE_CONSENT_VERSION, PRIVACY_CONSENT_VERSION, PUBLIC_CONSENT_VERSION, authorPublicFields, validNewConsentForm } from "../domain/consent";
 
 const listeners = new Set();
 let memberReadAbort = new AbortController();
@@ -177,7 +177,7 @@ export async function submitExperience(form) {
       job_detail: form.jobDetail ?? "",
       tags: form.tags ?? [],
       ai_summary: form.aiSummary ?? [],
-      ai_consent: form.aiConsent ?? "미동의",
+      ...aiConsentPayload(form),
       author_profile_consent: form.authorConsent,
       author_profile_consent_version: AUTHOR_PROFILE_CONSENT_VERSION,
       author_name: authorPublicFields(form).authorName,
@@ -186,7 +186,6 @@ export async function submitExperience(form) {
       privacy_consent: form.privacyConsent === true,
       privacy_consent_version: PRIVACY_CONSENT_VERSION,
       public_consent_version: PUBLIC_CONSENT_VERSION,
-      ai_consent_version: AI_CONSENT_VERSION,
     },
   });
   if (error) throw new Error(error.message);
@@ -262,14 +261,13 @@ export async function saveMyPost(id, form, version, revisionVersion = null) {
       related_courses: form.relatedCourses ?? [],
       visibility: authorPublicFields(form).visibility,
       consent: form.consent,
-      ai_consent: form.aiConsent,
+      ...aiConsentPayload(form),
       author_profile_consent: form.authorConsent,
       author_profile_consent_version: AUTHOR_PROFILE_CONSENT_VERSION,
       author_name: authorPublicFields(form).authorName,
       privacy_consent: form.privacyConsent === true,
       privacy_consent_version: PRIVACY_CONSENT_VERSION,
       public_consent_version: PUBLIC_CONSENT_VERSION,
-      ai_consent_version: AI_CONSENT_VERSION,
     },
   });
   if (error) throw new Error(error.message);
@@ -306,7 +304,7 @@ export async function commitRichPost(id, version, form, media, revisionVersion =
       related_courses: form.relatedCourses ?? [],
       visibility: authorPublicFields(form).visibility,
       consent: form.consent,
-      ai_consent: form.aiConsent,
+      ...aiConsentPayload(form),
       author_profile_consent: form.authorConsent,
       author_profile_consent_version: AUTHOR_PROFILE_CONSENT_VERSION,
       author_name: authorPublicFields(form).authorName,
@@ -314,7 +312,6 @@ export async function commitRichPost(id, version, form, media, revisionVersion =
       privacy_consent: form.privacyConsent === true,
       privacy_consent_version: PRIVACY_CONSENT_VERSION,
       public_consent_version: PUBLIC_CONSENT_VERSION,
-      ai_consent_version: AI_CONSENT_VERSION,
     },
     p_media: (media || []).map((item) => ({ id: item.id, caption: item.caption || "" })),
   });

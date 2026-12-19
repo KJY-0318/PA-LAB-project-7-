@@ -41,13 +41,13 @@ test("AI transmission requires explicit current approval, even for force and bat
     assert.equal(res.statusCode,200,JSON.stringify(res.data));
     return [calls,saved];
   }
-  for (const v of [null,"ai-v1-draft","ai-v2"]) {
+  for (const v of [null,"ai-v1-draft","ai-v2","ai-v3"]) {
     assert.deepEqual(await run(v),[0,0]);
     assert.deepEqual(await run(v,{},0,true),[0,0]);
   }
   for (const change of [{ai_consent:"미동의"},{review_status:"검토대기"},{consent:"미동의"}])
-    assert.deepEqual(await run("ai-v3",change),[0,0]);
-  assert.deepEqual(await run("ai-v3",{},2),[0,0]);
-  assert.deepEqual(await run("ai-v3",{},3),[1,0]);
-  assert.deepEqual(await run("ai-v3"),[1,1]);
+    assert.deepEqual(await run("ai-v4",change),[0,0]);
+  assert.deepEqual(await run("ai-v4",{},2),[0,0]);
+  assert.deepEqual(await run("ai-v4",{},3),[1,0]);
+  assert.deepEqual(await run("ai-v4"),[1,1]);
 });
