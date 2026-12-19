@@ -1,3 +1,4 @@
+import { LoginConsentGate } from "./components/LoginPrivacyNotice";
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { AdminGuard, Layout } from "./components/Layout";
@@ -110,6 +111,7 @@ export default function App() {
   return (
     <StoreProvider>
       <HashRouter>
+        <LoginConsentGate>
         <ScrollManager />
         <InviteResume />
         <PostLoginRedirect />
@@ -174,6 +176,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        </LoginConsentGate>
       </HashRouter>
     </StoreProvider>
   );

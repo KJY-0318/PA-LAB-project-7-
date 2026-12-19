@@ -1,3 +1,4 @@
+import { loginReceipt } from "./loginConsent";
 import { SCHOOL_DOMAINS } from "../data/constants";
 import { nowIso } from "./format";
 import { callbackLandingPath, inspectAuthCallback, sanitizeAuthError } from "./oauthCallback";
@@ -149,6 +150,14 @@ function baseSession(user, profile) {
 async function profileSession(user) {
   const supabase = getSupabase();
   if (!supabase) return { ...baseSession(user, null), profileWarning: supabaseConfigError() };
+  if (!isGachonGoogleUser(user)) return null;
+  try {
+    if (!(await loginReceipt(supabase, user.id))) {
+      return { pendingConsent: user.id, accountEmail: user.email };
+    }
+  } catch {
+    return { pendingConsent: user.id, consentCheckFailed: true };
+  }
   let { data, error } = await supabase.from("profiles").select("role, display_name, email, campus_email, campus_verified_at").eq("id", user.id).maybeSingle();
   if (error) {
     const again = await supabase.from("profiles").select("role, display_name, email").eq("id", user.id).maybeSingle();
@@ -188,7 +197,9 @@ async function acceptSignedInUser(user) {
     rememberAuthError("가천대학교 공식 Google 계정(@gachon.ac.kr)만 이용할 수 있습니다. 외부 Gmail 계정으로는 로그인할 수 없습니다.");
     return null;
   }
+  const epoch = authEpoch;
   const session = await profileSession(user);
+  if (epoch !== authEpoch) return cached;
   cached = session;
   emit();
   return session;
@@ -228,10 +239,12 @@ export async function requireAdminAccess() {
     return false;
   }
   try {
+    const epoch = authEpoch;
     const session = await profileSession(user);
+    if (epoch !== authEpoch) return false;
     cached = session;
     emit();
-    return session.role === "admin" && session.isCampusMember && !session.profileWarning;
+    return session?.role === "admin" && session.isCampusMember && !session.profileWarning;
   } catch {
     return false;
   }
@@ -279,7 +292,7 @@ export async function initAuth() {
   if (error || !data.session?.user) {
     cached = null;
   } else {
-    cached = await acceptSignedInUser(data.session.user);
+    await acceptSignedInUser(data.session.user);
   }
   const leftover = inspectAuthCallback(window.location.href);
   if (leftover.flow || leftover.error) {
@@ -325,8 +338,18 @@ export function consumeReturnPath() {
   }
 }
 
-export async function loginWithGoogle(accepted) {
-  if (accepted !== true) throw new AuthError("개인정보 수집·이용 동의가 필요합니다.");
+export async function confirmLoginConsent(userId, accepted) {
+  if (!userId || cached?.pendingConsent !== userId || cached.consentCheckFailed || accepted !== true) {
+    throw new AuthError("계정과 동의 여부를 다시 확인해 주세요.");
+  }
+  const epoch = ++authEpoch;
+  await loginReceipt(getSupabase(), userId, true);
+  if (epoch !== authEpoch) return;
+  const next = await reloadCurrentSession();
+  if (!next?.isCampusMember) throw new AuthError("동의 기록을 확인하지 못했습니다. 다시 시도해 주세요.");
+}
+
+export async function loginWithGoogle() {
   if (!isSupabaseConfigured()) throw new AuthError(supabaseConfigError());
   const supabase = getSupabase();
   const { error } = await supabase.auth.signInWithOAuth({
@@ -352,9 +375,7 @@ export async function reloadCurrentSession() {
     emit();
     return null;
   }
-  cached = await acceptSignedInUser(user);
-  emit();
-  return cached;
+  return acceptSignedInUser(user);
 }
 
 export async function setTestMode(enabled) {
