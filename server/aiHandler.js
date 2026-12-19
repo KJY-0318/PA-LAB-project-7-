@@ -154,9 +154,13 @@ async function generateOne(supabase, postId, { force = false } = {}) {
 
   if (!hasReadySummary) {
     const pending = await writePost(supabase, post, { ai_status: "pending" });
-    if (pending.stale || pending.error) return { ok: false, skipped: true, reason: pending.error || "게시글이 수정되어 AI 결과를 저장하지 않았습니다.", id: postId };
+    if (pending.stale || pending.skipped || pending.error) return { ok: false, skipped: true, reason: pending.error || "게시글이 수정되어 AI 결과를 저장하지 않았습니다.", id: postId };
   }
   try {
+    const { data: before, error: checkError } = await supabase.from("posts").select("edit_version, consent, review_status, ai_consent").eq("id", postId).maybeSingle();
+    if (checkError || !eligible(before) || before.edit_version !== post.edit_version || !(await currentAiConsent(supabase, postId))) {
+      return { ok: true, skipped: true, reason: "동의 또는 글이 변경되어 전송하지 않았습니다.", id: postId };
+    }
     const result = await generateSummaryAndTags(post);
     const { data: latest } = await supabase.from("posts").select("edit_version, consent, review_status, ai_consent").eq("id", postId).maybeSingle();
     if (!eligible(latest) || latest.edit_version !== post.edit_version || !(await currentAiConsent(supabase, postId))) {

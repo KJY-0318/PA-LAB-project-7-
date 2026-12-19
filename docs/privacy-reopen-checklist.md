@@ -1,6 +1,11 @@
 # 재오픈 전 확인
 
-2026-12-19 운영 확인 결과
+2026-12-19 AI 자동 요약 재개
+
+- ai-consent-v3.sql 적용 후 기존 앱의 ai-v2 저장은 허용하되 실제 전송은 ai-v3에만 허용한다. 작성자의 최근 동의 기록과 글 상태를 전송 직전 및 저장 직전에 확인한다. 기존 동의 이력은 변경하지 않는다.
+- 기존 글은 작성자가 수정 화면에서 새 동의를 선택해 저장해야 한다. 이전 임시저장본의 동의는 복원하지 않는다. 운영 프로젝트에서만 OPENAI_TRANSFER_ENABLED를 true로 지정했다. 이전 버전으로 되돌릴 때는 전송 설정을 비활성화하고 새로 배포한다.
+
+2026-12-19 최초 운영 확인 결과
 
 - post_previews의 SELECT를 PUBLIC, anon, authenticated에서 회수했다. 적용 직후 anon과 authenticated 모두 읽기 불가, public_posts는 anon 읽기 불가, authenticated 읽기 가능으로 확인했다. public_posts는 승인, 공개 동의, can_read_campus_content()를 검사한다. post-media는 비공개였다.
 - AI 동의 버전은 post_consent_events.consent_version에서 확인한다. ai-consent-v2.sql과 account-withdrawal.sql을 롤백으로 검증한 뒤 운영에 적용했다. 아래 SQL은 재실행하지 않는다. 적용 후 신청 테이블과 ai-v2 활성화, anon의 두 뷰 및 신청 목록 접근 차단, 인증 사용자의 학내 뷰 조회 권한을 확인했다.

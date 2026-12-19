@@ -51,9 +51,10 @@ export async function generateSummaryAndTags(post) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("OPENAI_API_KEY가 설정되지 않았습니다.");
   const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
-  const client = new OpenAI({ apiKey });
+  const client = new OpenAI({ apiKey, maxRetries: 0, fetch: globalThis.fetch });
   const completion = await client.chat.completions.create({
     model,
+    store: false,
     temperature: 0.2,
     max_tokens: MAX_OUTPUT_TOKENS,
     response_format: { type: "json_object" },

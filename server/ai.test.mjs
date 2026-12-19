@@ -3,7 +3,13 @@ import { readFileSync } from "node:fs";
 import { stripPersonalInfo } from "./aiSanitize.js";
 import { openaiTransferAllowed, userPrompt } from "./aiOpenAI.js";
 
+const priorFlag = process.env.OPENAI_TRANSFER_ENABLED;
+delete process.env.OPENAI_TRANSFER_ENABLED;
 assert.equal(openaiTransferAllowed(), false);
+process.env.OPENAI_TRANSFER_ENABLED = "true";
+assert.equal(openaiTransferAllowed(), true);
+if (priorFlag === undefined) delete process.env.OPENAI_TRANSFER_ENABLED;
+else process.env.OPENAI_TRANSFER_ENABLED = priorFlag;
 const prompt = userPrompt({ title: "제목 test@gachon.ac.kr", content: "본문", careerField: "공무원", shortTip: "팁" });
 assert.match(prompt, /\[이메일\]/);
 assert.doesNotMatch(prompt, /공무원/);
