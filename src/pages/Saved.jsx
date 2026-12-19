@@ -1,9 +1,18 @@
+import { Link } from "react-router-dom";
 import { PostCard } from "../components/PostCard";
 import { isPublicPost } from "../domain/post";
 import { useApp } from "../store";
 
 export function SavedPage() {
   const app = useApp();
+  if (!app.authReady || !app.session?.isCampusMember) {
+    return (
+      <section className="mx-auto max-w-6xl px-4 py-16 text-center">
+        <p className="text-base leading-[1.65] text-slate-600">가천대학교 Google 계정으로 로그인하면 경험정보를 볼 수 있어요.</p>
+        <Link to="/login" state={{ from: "/saved" }} className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#0D2B55] px-4 text-[15px] font-medium text-white">로그인</Link>
+      </section>
+    );
+  }
   const saved = app.myBookmarkIds.map((id) => app.store.posts.find((p) => p.id === id)).filter((p) => p && isPublicPost(p));
   const hidden = app.myBookmarkIds.filter((id) => {
     const p = app.store.posts.find((x) => x.id === id);

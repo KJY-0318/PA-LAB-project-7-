@@ -77,7 +77,7 @@ export async function loadStore({ admin = false } = {}) {
   if (!isSupabaseConfigured()) {
     return { ...local, dbError: supabaseConfigError() };
   }
-  if (!isMemberSession()) return loadPostPreviews();
+  if (!isMemberSession()) return { ...local, dbReady: true };
   const supabase = getSupabase();
   const signal = memberReadAbort.signal;
   try {
@@ -111,7 +111,7 @@ export async function loadStore({ admin = false } = {}) {
         dbReady: true,
       };
     }
-    if (!isMemberSession() || signal.aborted) return loadPostPreviews();
+    if (!isMemberSession() || signal.aborted) return { ...local, dbReady: true };
     const { data, error } = await supabase.from("public_posts").select("*").order("created_at", { ascending: false }).abortSignal(signal);
     if (error) throw error;
     const mapped = (data ?? []).map(rowToPost).filter(isOperationalPost);
@@ -137,7 +137,10 @@ export async function loadStore({ admin = false } = {}) {
     if (signal.aborted || err?.name === "AbortError" || /abort/i.test(text)) {
       return { ...local, dbError: "", dbReady: true };
     }
-    if (!isMemberSession() || /permission denied|public_posts/i.test(text)) return loadPostPreviews();
+    if (!isMemberSession()) return { ...local, dbReady: true };
+    if (/permission denied|public_posts/i.test(text)) {
+      return { ...local, dbError: "경험정보를 불러올 권한이 없습니다. 학교 계정으로 다시 로그인해 주세요.", dbReady: false };
+    }
     return {
       ...local,
       dbError: `데이터베이스에 연결하지 못했습니다. ${text}`,
@@ -145,46 +148,6 @@ export async function loadStore({ admin = false } = {}) {
       dbReady: false,
     };
   }
-}
-
-export async function loadPostPreviews() {
-  const local = { version: 2, posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: false };
-  if (!isSupabaseConfigured()) return { ...local, dbError: supabaseConfigError() };
-  const supabase = getSupabase();
-  const { data, error } = await supabase.from("post_previews").select("*").order("created_at", { ascending: false });
-  if (error) {
-    const missing = /post_previews|schema cache|does not exist/i.test(error.message || "");
-    return {
-      ...local,
-      dbError: missing
-        ? "게시글 미리보기를 아직 열지 못했습니다. 제목만 보여주는 조회를 데이터베이스에 적용해야 합니다."
-        : `데이터베이스에 연결하지 못했습니다. ${error.message}`,
-      dbReady: false,
-    };
-  }
-  const posts = (data ?? [])
-    .map((row) =>
-      rowToPost({
-        id: row.id,
-        title: row.title,
-        experience_type: row.experience_type,
-        career_field: row.career_field,
-        experience_subtype: row.experience_subtype,
-        created_at: row.created_at,
-        short_tip: row.preview_line,
-        tags: row.preview_display_tags ?? row.tags ?? row.preview_tags ?? [],
-        ai_tags: row.preview_display_tags
-          ? []
-          : row.ai_consent === "동의"
-            ? (row.preview_ai_tags ?? row.ai_tags ?? [])
-            : [],
-        ai_consent: row.ai_consent === "동의" || row.ai_consent === "미동의" ? row.ai_consent : undefined,
-        consent: "동의",
-        review_status: "승인",
-      }),
-    )
-    .filter(isOperationalPost);
-  return { ...local, posts, dbError: "", dbReady: true };
 }
 
 export async function submitExperience(form) {
@@ -267,6 +230,8 @@ export async function getMyPost(id) {
   if (error) throw new Error(error.message);
   const payload = typeof data === "string" ? JSON.parse(data) : data;
   if (!payload?.ok) throw new Error("이 게시글을 볼 수 없습니다.");
+  const version = await supabase.rpc("current_ai_consent_version", { p_id: id });
+  if (payload.post) payload.post.ai_consent_version = version.error ? null : version.data;
   return payload;
 }
 

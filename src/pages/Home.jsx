@@ -75,7 +75,8 @@ function paramsFromFilters(filters, sort, sortChosen) {
 }
 
 export function HomePage() {
-  const { store, likesOf, viewsOf } = useApp();
+  const { store, likesOf, viewsOf, authReady, session } = useApp();
+  const member = Boolean(authReady && session?.isCampusMember);
   const [params, setParams] = useSearchParams();
   const [heroReady, setHeroReady] = useState(true);
   const filters = filtersFromParams(params);
@@ -270,7 +271,7 @@ export function HomePage() {
                 <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#0D2B55]">▼</span>
               </label>
             </div>
-            {shownTags.length ? (
+            {member && shownTags.length ? (
               <div className="mt-2 border-t border-[#d5e2f2] pt-2">
                 <p className="text-[13px] font-semibold text-[#0D2B55]">인기 태그</p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -300,6 +301,13 @@ export function HomePage() {
         </div>
       </section>
       <section id="experience-results" className="mx-auto box-border max-w-[1400px] scroll-mt-4 space-y-5 border-t border-slate-200 px-4 py-6 md:px-6 lg:px-12">
+        {!member ? (
+          <div role="status" className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-base leading-[1.65] text-slate-600">
+            <p>가천대학교 Google 계정으로 로그인하면 경험정보를 볼 수 있어요.</p>
+            <a href="#/login" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-[#0D2B55] px-4 text-[15px] font-medium text-white">로그인</a>
+          </div>
+        ) : (
+        <>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold text-navy-900">경험정보 통합 게시판</h2>
@@ -345,7 +353,9 @@ export function HomePage() {
             ))}
           </div>
         )}
-        {results.length > PAGE_SIZE ? (
+        </>
+        )}
+        {member && results.length > PAGE_SIZE ? (
           <nav aria-label="게시글 페이지" className="flex flex-wrap items-center justify-center gap-2">
             <button type="button" disabled={page <= 1} onClick={() => goPage(page - 1)} className="h-10 rounded-lg border border-[#0D2B55] bg-white px-3 text-[15px] font-medium text-[#0D2B55] disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400">
               이전

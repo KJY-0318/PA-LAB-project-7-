@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { BATCH_LIMIT, generateSummaryAndTags, hashContent } from "./aiOpenAI.js";
+import { BATCH_LIMIT, generateSummaryAndTags, hashContent, openaiTransferAllowed } from "./aiOpenAI.js";
+import { AI_CONSENT_VERSION } from "../src/domain/consent.js";
 import { uniqueTags } from "./aiValidate.js";
 
 function json(res, status, body) {
@@ -119,10 +120,21 @@ async function writePost(supabase, post, patch) {
   return { stale: false, skipped: false };
 }
 
+async function currentAiConsent(supabase, postId) {
+  const { data, error } = await supabase.rpc("current_ai_consent_version", { p_id: postId });
+  return !error && data === AI_CONSENT_VERSION;
+}
+
 async function generateOne(supabase, postId, { force = false } = {}) {
   const { data: post, error } = await supabase.from("posts").select("*").eq("id", postId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!post) throw Object.assign(new Error("게시글을 찾을 수 없습니다."), { status: 404 });
+  if (!openaiTransferAllowed()) {
+    return { ok: true, skipped: true, reason: "외부 AI 전송이 꺼져 있어 요약을 만들지 않았습니다.", id: postId };
+  }
+  if (!(await currentAiConsent(supabase, postId))) {
+    return { ok: true, skipped: true, reason: "현재 버전의 AI 동의가 없어 요약을 만들지 않았습니다.", id: postId };
+  }
   if (!eligible(post)) {
     return {
       ok: false,
@@ -146,6 +158,10 @@ async function generateOne(supabase, postId, { force = false } = {}) {
   }
   try {
     const result = await generateSummaryAndTags(post);
+    const { data: latest } = await supabase.from("posts").select("edit_version, consent, review_status, ai_consent").eq("id", postId).maybeSingle();
+    if (!eligible(latest) || latest.edit_version !== post.edit_version || !(await currentAiConsent(supabase, postId))) {
+      return { ok: true, skipped: true, reason: "동의 또는 글이 바뀌어 AI 결과를 저장하지 않았습니다.", id: postId };
+    }
     const saved = await writePost(supabase, post, {
       ai_summary: result.summary,
       ai_tags: hasReadySummary ? (post.ai_tags || []) : result.tags,
@@ -185,6 +201,7 @@ export async function handleAiRequest(req, res) {
     json(res, 200, {
       ok: true,
       openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
+      transferEnabled: openaiTransferAllowed(),
       supabaseConfigured: Boolean(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL),
       model: process.env.OPENAI_MODEL || "gpt-4o-mini",
     });
@@ -215,6 +232,10 @@ export async function handleAiRequest(req, res) {
       const { data: post, error } = await supabase.from("posts").select("id, edit_version, ai_consent, consent, review_status").eq("id", body.postId).maybeSingle();
       if (error || !post) {
         json(res, 404, { ok: false, error: "게시글을 찾을 수 없습니다." });
+        return;
+      }
+      if (!eligible(post) || !(await currentAiConsent(supabase, post.id))) {
+        json(res, 403, { ok: false, error: "현재 AI 처리 동의를 확인할 수 없습니다." });
         return;
       }
       const saved = await writePost(supabase, post, {

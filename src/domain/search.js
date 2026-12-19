@@ -104,7 +104,7 @@ export function sortPosts(posts, sort, likesOf, viewsOf, query, scope, tags) {
 
 export function searchableAiTags(post) {
   if (post?.consent !== "동의" || post?.reviewStatus !== "승인") return [];
-  if (post?.aiConsent != null && post?.aiConsent !== "동의") return [];
+  if (post?.aiConsent !== "동의") return [];
   const seen = new Set();
   const out = [];
   for (const raw of post?.aiTags || []) {
@@ -134,7 +134,7 @@ export function registeredTags(post) {
 export function displayTags(post) {
   const out = registeredTags(post);
   const seen = new Set(out.map((tag) => tag.toLowerCase()));
-  if (post?.aiConsent === "미동의") return out.slice(0, 4);
+  if (post?.aiConsent !== "동의") return out.slice(0, 4);
   for (const raw of post?.aiTags || []) {
     const tag = String(raw ?? "").trim();
     const key = tag.toLowerCase();

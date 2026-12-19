@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { captureInviteTokenFromLocation, consumeInviteError, inviteMessage, peekInviteToken } from "../lib/adminTeam";
 import { loginWithGoogle } from "../lib/authRepo";
 import { useApp } from "../store";
+import { LoginPrivacyNotice } from "../components/LoginPrivacyNotice";
 
 export function InviteAcceptPage() {
   const { authReady, session } = useApp();
@@ -52,6 +53,7 @@ export function InviteAcceptPage() {
             가천대학교 계정으로 로그인
           </button>
         ) : null}
+        {!session?.userId ? <LoginPrivacyNotice /> : null}
       </div>
     </section>
   );

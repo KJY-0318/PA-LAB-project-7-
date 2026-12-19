@@ -6,6 +6,7 @@ import { CLEANUP_PENDING_MESSAGE, deletePostRemote } from "../lib/postMedia";
 import { adminDeleteComment, listAdminComments } from "../lib/commentRepo";
 import { displayAuthor, formatDate, formatDateTime, visibilityLabel } from "../lib/format";
 import { useApp } from "../store";
+import { listWithdrawals } from "../lib/withdrawalRepo";
 
 const HIDDEN_COMMENT_CARDS = "itgo-admin-hidden-comment-cards";
 
@@ -54,6 +55,23 @@ export function AdminPage() {
   const [commentsError, setCommentsError] = useState("");
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [hiddenCards, setHiddenCards] = useState(hiddenCommentIds);
+  const [withdrawals, setWithdrawals] = useState([]);
+  const [withdrawalError, setWithdrawalError] = useState("");
+
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    let cancelled = false;
+    listWithdrawals()
+      .then((rows) => {
+        if (!cancelled) setWithdrawals(rows);
+      })
+      .catch((err) => {
+        if (!cancelled) setWithdrawalError(err?.message || "탈퇴 신청을 불러오지 못했습니다.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
 
   function patch(next) {
     const merged = {
@@ -422,6 +440,19 @@ export function AdminPage() {
           </ul>
         </>
       )}
+      <div className="mt-8">
+        <h2 className="text-lg font-semibold text-navy-900">회원 탈퇴 신청</h2>
+        <p className="mt-1 text-sm text-slate-600">접수만 표시합니다. 계정 삭제는 이 화면에서 실행하지 않습니다.</p>
+        {withdrawalError ? <p className="mt-2 text-sm text-red-800">{withdrawalError}</p> : null}
+        {withdrawals.length === 0 && !withdrawalError ? <p className="mt-2 text-sm text-slate-600">접수된 탈퇴 신청이 없습니다.</p> : null}
+        <ul className="mt-2 space-y-2">
+          {withdrawals.map((row) => (
+            <li key={row.id} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+              접수번호 {row.id} · {row.status} · {row.created_at ? formatDateTime(row.created_at) : ""}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

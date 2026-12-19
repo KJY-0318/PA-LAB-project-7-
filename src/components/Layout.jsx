@@ -132,7 +132,11 @@ export function Layout() {
             본 사이트는 수업 과제로 제작된 가천대학교 구성원 전용 서비스입니다. 가천대학교 공식 홈페이지나 공식 운영 서비스가 아닙니다. 관리자 승인 후 학내 구성원에게 공개된 글만 인증 사용자에게 보이며, 북마크는 이 브라우저에만 저장됩니다.
           </p>
           <div className="mt-3 flex flex-col gap-2 border-t border-slate-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[11px] tracking-wide text-slate-400">© {new Date().getFullYear()} 가천대학교 행정학과 P-실무프로젝트 7조 · 개발 김제윤</p>
+            <p className="text-[11px] tracking-wide text-slate-400">
+              © {new Date().getFullYear()} 가천대학교 행정학과 P-실무프로젝트 7조 · 개발 김제윤
+              {" · "}
+              <Link to="/privacy" className="underline">개인정보 처리방침</Link>
+            </p>
             <ul className="flex flex-wrap gap-1.5">
               {["학내 전용", "관리자 승인", "구성원 인증"].map((label) => (
                 <li key={label} className="rounded-sm border border-slate-300 px-1.5 py-0.5 text-[10px] font-medium tracking-tight text-slate-500">

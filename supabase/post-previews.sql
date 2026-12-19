@@ -65,7 +65,6 @@ where p.consent = '동의'
 alter view public.post_previews set (security_invoker = false);
 
 revoke all on public.post_previews from public, anon, authenticated;
-grant select on public.post_previews to anon, authenticated;
 
 notify pgrst, 'reload schema';
 

@@ -31,15 +31,13 @@ function systemPrompt() {
   ].join(" ");
 }
 
-function userPrompt(post) {
-  const type = post.experience_type || post.experienceType;
+export function openaiTransferAllowed() {
+  return process.env.OPENAI_TRANSFER_ENABLED === "true";
+}
+
+export function userPrompt(post) {
   const body = [
-    `유형: ${type}`,
-    `진로 분야: ${post.career_field || post.careerField || ""}`,
-    `세부 유형: ${post.experience_subtype || post.experienceSubtype || ""}`,
-    `준비기간: ${post.preparation_period || post.preparationPeriod || ""}`,
     `제목: ${stripPersonalInfo(post.title)}`,
-    `한 줄 팁: ${stripPersonalInfo(post.short_tip || post.shortTip)}`,
     `본문: ${stripPersonalInfo(post.content)}`,
     `준비 과정: ${stripPersonalInfo(post.preparation_process || post.preparationProcess)}`,
     `어려웠던 점: ${stripPersonalInfo(post.difficulties)}`,
@@ -49,6 +47,7 @@ function userPrompt(post) {
 }
 
 export async function generateSummaryAndTags(post) {
+  if (!openaiTransferAllowed()) throw new Error("외부 AI 전송이 꺼져 있습니다.");
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("OPENAI_API_KEY가 설정되지 않았습니다.");
   const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;

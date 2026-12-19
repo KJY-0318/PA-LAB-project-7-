@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { AuthError, consumeAuthCallbackError, loginWithGoogle } from "../lib/authRepo";
 import { sanitizeAuthError } from "../lib/oauthCallback";
 import { useApp } from "../store";
+import { LoginPrivacyNotice } from "../components/LoginPrivacyNotice";
 
 export function LoginPage() {
   const { session, authReady } = useApp();
@@ -63,6 +64,7 @@ export function LoginPage() {
         >
           {busy ? "이동 중…" : "가천대학교 계정으로 로그인"}
         </button>
+        <LoginPrivacyNotice />
         <p className="mt-6 text-sm leading-[1.65] text-slate-600">가천대학교 구성원 전용 서비스입니다.</p>
         <p className="mt-1 text-sm leading-[1.65] text-slate-600">가천대학교 공식 Google 계정으로 로그인해 주세요.</p>
         <p className="mt-4 text-sm leading-[1.65] text-slate-500">수업 과제로 운영하는 잇고입니다. 가천대학교 공식 서비스가 아닙니다.</p>

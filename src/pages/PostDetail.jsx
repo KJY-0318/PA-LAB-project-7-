@@ -131,7 +131,10 @@ export function PostDetailPage() {
     app.recordView(post, { requestId: attempt.requestId });
   }, [id, post?.id, post?.consent, post?.reviewStatus, app.session?.isCampusMember]);
 
-  if (app.authReady && !app.session?.isCampusMember) {
+  if (!app.authReady) {
+    return <section className="mx-auto max-w-3xl px-4 py-16 text-center text-base text-slate-600">로그인 상태를 확인하는 중입니다.</section>;
+  }
+  if (!app.session?.isCampusMember) {
     return <MemberPrompt returnPath={`/posts/${id}`} />;
   }
 
@@ -199,7 +202,7 @@ export function PostDetailPage() {
         </div>
       </header>
 
-      {post.aiStatus === "ready" && post.aiSummary.length === 3 ? (
+      {post.aiConsent === "동의" && post.aiStatus === "ready" && post.aiSummary.length === 3 ? (
         <ContentSection title="AI 핵심 3줄 요약" tone="ai">
           <SummaryList items={post.aiSummary.map(parseSummaryItem)} />
           <p className="mt-4 text-[13px] text-slate-500">AI가 원문을 기반으로 생성한 요약입니다.</p>

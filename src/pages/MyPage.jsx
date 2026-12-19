@@ -6,6 +6,7 @@ import { formatDate, formatDateTime } from "../lib/format";
 import { CLEANUP_PENDING_MESSAGE, deletePostRemote } from "../lib/postMedia";
 import { listMySubmissions } from "../lib/postRepo";
 import { useApp } from "../store";
+import { myWithdrawal, requestWithdrawal } from "../lib/withdrawalRepo";
 
 const FILTERS = ["전체", "검토대기", "승인", "수정 요청", "반려", "비공개"];
 const COMMENT_SETUP = "댓글 목록 기능이 데이터베이스에 아직 연결되지 않았습니다. Supabase SQL Editor에서 supabase/my-comments.sql 을 한 번 실행하면 이 칸에 댓글이 표시됩니다.";
@@ -30,6 +31,10 @@ export function MyPage() {
   const [received, setReceived] = useState([]);
   const [receivedError, setReceivedError] = useState("");
   const [receivedBusy, setReceivedBusy] = useState(true);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
+  const [withdrawStatus, setWithdrawStatus] = useState("");
+  const [withdrawError, setWithdrawError] = useState("");
 
   useEffect(() => {
     if (!authReady || !session?.userId) return undefined;
@@ -45,6 +50,22 @@ export function MyPage() {
       .finally(() => {
         if (!cancelled) setBusy(false);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, session?.userId]);
+
+  useEffect(() => {
+    if (!authReady || !session?.userId) return undefined;
+    let cancelled = false;
+    setWithdrawStatus("");
+    setWithdrawError("");
+    setWithdrawOpen(false);
+    myWithdrawal().then((row) => {
+      if (!cancelled && row?.status) setWithdrawStatus(row.status);
+    }).catch(() => {
+      if (!cancelled) setWithdrawError("탈퇴 신청 상태를 확인하지 못했습니다. 새로고침해 주세요.");
+    });
     return () => {
       cancelled = true;
     };
@@ -273,6 +294,43 @@ export function MyPage() {
           </ul>
         ) : null}
       </div>
+      <div className="mt-10">
+        {withdrawError && <p role="alert" className="text-sm text-red-800">{withdrawError}</p>}
+        {withdrawStatus && <p className="text-sm text-slate-600">회원 탈퇴 신청 상태: {withdrawStatus}</p>}
+        {!withdrawStatus && !withdrawError && <button type="button" className="mt-2 text-sm text-slate-500 underline" onClick={() => setWithdrawOpen(true)}>회원 탈퇴 신청</button>}
+      </div>
+      {withdrawOpen ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 px-4 py-6 sm:items-center" role="presentation">
+          <div role="dialog" aria-modal="true" aria-labelledby="withdraw-title" className="w-full max-w-md rounded-xl bg-white p-5 shadow-lg">
+            <h2 id="withdraw-title" className="text-lg font-bold text-navy-950">회원 탈퇴 신청</h2>
+            <p className="mt-2 text-sm leading-[1.65] text-slate-700">신청을 접수하면 운영자가 확인한 뒤 계정과 작성 글, 사진, 댓글의 개인정보를 삭제합니다. 처리 전에는 개인정보 처리방침의 이메일로 취소할 수 있습니다. 처리 후에는 복구가 어렵습니다. 브라우저에 저장된 북마크와 임시저장은 직접 지워 주세요.</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="rounded-md border border-slate-300 px-3 py-2 text-[15px]" onClick={() => setWithdrawOpen(false)}>취소</button>
+              <button
+                type="button"
+                disabled={withdrawBusy || Boolean(withdrawStatus)}
+                className="rounded-md bg-navy-900 px-3 py-2 text-[15px] text-white disabled:opacity-40"
+                onClick={async () => {
+                  if (!session?.userId || withdrawBusy) return;
+                  setWithdrawBusy(true);
+                  try {
+                    const result = await requestWithdrawal();
+                    setWithdrawStatus(result.status || "접수");
+                    setWithdrawOpen(false);
+                    setNotice("회원 탈퇴 신청이 접수되었습니다. 계정은 아직 삭제되지 않았습니다.");
+                  } catch (err) {
+                    setError(err?.message || "탈퇴 신청을 저장하지 못했습니다.");
+                  } finally {
+                    setWithdrawBusy(false);
+                  }
+                }}
+              >
+                신청하기
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

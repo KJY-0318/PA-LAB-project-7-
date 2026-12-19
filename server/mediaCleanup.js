@@ -258,11 +258,25 @@ export async function handleMediaUrls(req, res) {
       json(res, 500, { ok: false, error: "서버 Storage 설정이 없습니다.", code: "missing_server_storage" });
       return;
     }
+    if (!token) {
+      json(res, 401, { ok: false, error: "로그인이 필요합니다.", code: "unauthorized" });
+      return;
+    }
     const body = await readBody(req);
     const userClient = createClient(url, anon, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      accessToken: async () => token || null,
+      global: { headers: { Authorization: `Bearer ${token}` } },
     });
+    const userResult = await userClient.auth.getUser(token);
+    if (userResult.error || !userResult.data?.user) {
+      json(res, 401, { ok: false, error: "로그인이 필요합니다.", code: "unauthorized" });
+      return;
+    }
+    const member = await userClient.rpc("is_school_member");
+    if (member.error || member.data !== true) {
+      json(res, 403, { ok: false, error: "사진을 볼 권한이 없습니다.", code: "forbidden" });
+      return;
+    }
     let rows = [];
     if (body.kind === "covers") {
       const ids = Array.isArray(body.ids) ? body.ids.slice(0, 100) : [];

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CAREER_TO_PASS_SUBTYPE, EXPERIENCE_TYPES, PERIODS, VISIBILITY_OPTIONS } from "../data/constants";
 import { authorPublicFields, validNewConsentForm } from "../domain/consent";
+import { PRIVACY_OPERATOR } from "../config/privacyOperator";
 import { buildSummary } from "../domain/post";
 import { deleteDraft, draftKey, readDraft, writeDraft } from "../lib/draftStore";
 import { publicDisplayAuthor } from "../lib/format";
@@ -162,7 +163,7 @@ export function WritePage() {
           tags: source.tags || [],
           visibility: source.visibility || "완전 익명",
           consent: source.consent === "동의" ? "동의" : "미동의",
-          aiConsent: source.ai_consent === "동의" ? "동의" : "미동의",
+          aiConsent: source.ai_consent_version === "ai-v2" ? (source.ai_consent === "동의" ? "동의" : "미동의") : null,
           authorConsent: source.author_profile_consent === "동의" || source.author_profile_consent === "미동의" ? source.author_profile_consent : null,
           privacyConsent: null,
           authorName: source.author_name && source.author_name !== "익명" ? source.author_name : "",
@@ -818,8 +819,8 @@ export function WritePage() {
             detail={[
               "잇고(ITGO)는 회원 계정 관리, 가천대학교 구성원 확인, 경험정보 등록 및 게시물 관리, 서비스 이용 관련 안내와 문의 응대를 위해 개인정보를 수집·이용합니다.",
               "수집 항목: 계정 식별정보, 로그인 이메일, 구성원 확인용 학교 이메일, 닉네임, 게시물 작성 및 수정 이력 등 서비스 운영에 필요한 최소 정보. 학교 이메일은 다른 사용자에게 공개하지 않습니다.",
-              "보유 및 이용 기간: 회원 탈퇴 시까지 보유하며, 관계 법령에 따라 보존이 필요한 경우 해당 법령에서 정한 기간 동안 별도 보관합니다.",
-              "※ 동의를 거부할 권리가 있으며, 필수 항목에 동의하지 않을 경우 회원가입 및 경험정보 등록 서비스를 이용할 수 없습니다.",
+              PRIVACY_OPERATOR.retention || "보관 기간은 운영자가 아직 확정하지 않았습니다.",
+              "※ 동의를 거부할 수 있습니다. 동의하지 않으면 경험정보를 등록하거나 수정할 수 없습니다. 로그인과 열람은 가능합니다.",
             ]}
           >
             {[true, false].map((accepted) => (
@@ -850,12 +851,14 @@ export function WritePage() {
           </ConsentItem>
           <ConsentItem
             index="③"
-            title="AI 활용 및 처리 동의"
+            title="AI 활용 및 처리 동의 (현재 전송 중지)"
             detail={[
-              "작성한 경험정보의 요약문 및 검색용 태그 생성을 위해 게시물 내용을 AI 서비스로 처리하는 것에 동의합니다.",
+              "작성한 경험정보의 요약문 및 검색용 태그 생성을 위해 OpenAI API로 글 내용을 전송하는 것에 동의합니다.",
               "활용 목적: 경험정보 자동 요약, 검색용 태그 생성 및 정보 탐색 편의 제공",
-              "활용 항목: 작성한 경험정보의 제목 및 본문 텍스트",
-              "※ AI 활용에 동의하지 않아도 경험정보 등록, 게시 및 열람 등 기본적인 서비스 이용에는 제한이 없습니다. AI 기능만 이용할 수 없으며, 동의는 언제든지 철회할 수 있습니다.",
+              "전송 항목: 제목, 경험 내용, 준비 과정, 어려웠던 점, 후배에게 전하는 말. 작성자 이름과 계정 정보, 사진은 별도로 전송하지 않습니다.",
+              "생성된 요약과 태그는 저장되며, 동의한 글에 한해 학내 화면에 표시됩니다.",
+              "본문에 다른 사람의 이름, 연락처 등 개인정보를 적지 마세요.",
+              "※ AI 활용에 동의하지 않아도 경험정보 등록, 게시 및 열람 등 기본적인 서비스 이용에는 제한이 없습니다. 수정 화면에서 미동의로 바꾸면 철회되며, 이후 요약과 태그는 학내 화면에 표시되지 않습니다.",
             ]}
           >
             {["동의", "미동의"].map((choice) => (

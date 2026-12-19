@@ -25,6 +25,7 @@ export function rowToPost(row) {
     aiGeneratedAt: row.ai_generated_at,
     aiContentHash: row.ai_content_hash,
     aiConsent: row.ai_consent,
+    aiConsentVersion: row.ai_consent_version || "",
     authorProfileConsent: row.author_profile_consent,
     authorProfileConsentAt: row.author_profile_consent_at,
     summarySource: row.summary_source,

@@ -18,6 +18,7 @@ import { PostDetailPage } from "./pages/PostDetail";
 import { StatusPage } from "./pages/Status";
 import { SubmitDonePage } from "./pages/SubmitDone";
 import { WritePage } from "./pages/Write";
+import { PrivacyPage } from "./pages/Privacy";
 import { StoreProvider } from "./store";
 
 const EditorLabPage = import.meta.env.DEV ? lazy(() => import("./pages/EditorLab.jsx")) : null;
@@ -123,6 +124,7 @@ export default function App() {
             <Route path="/submit/:id" element={<SubmitDonePage />} />
             <Route path="/status" element={<StatusPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/invite" element={<InviteAcceptPage />} />
             <Route path="/login/admin" element={<Navigate to="/login" replace state={{ openPassword: true, from: "/admin" }} />} />
             <Route path="/saved" element={<SavedPage />} />

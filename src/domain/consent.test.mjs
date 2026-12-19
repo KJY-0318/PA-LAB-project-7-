@@ -12,7 +12,7 @@ assert.equal(validNewConsentForm({ privacyConsent: true, consent: "동의", aiCo
 assert.equal(validNewConsentForm({ privacyConsent: true, consent: "동의", aiConsent: "동의" }), true);
 assert.match(PRIVACY_CONSENT_VERSION, /draft/);
 assert.match(PUBLIC_CONSENT_VERSION, /draft/);
-assert.match(AI_CONSENT_VERSION, /draft/);
+assert.equal(AI_CONSENT_VERSION, "ai-v2");
 
 const write = readFileSync(new URL("../pages/Write.jsx", import.meta.url), "utf8");
 const repo = readFileSync(new URL("../lib/postRepo.js", import.meta.url), "utf8");
@@ -42,7 +42,9 @@ const consentArea = write.slice(consentStart, write.indexOf("{error &&", consent
 assert.equal((consentArea.match(/type="radio"/g) || []).length, 4);
 assert.equal((consentArea.match(/\["동의", "미동의"\]/g) || []).length, 3);
 assert.match(write, /자세히 보기/);
-assert.doesNotMatch(consentArea, /문의처|OpenAI API|개인정보를.*넣지 마세요|운영 전 확정/);
+assert.match(consentArea, /OpenAI API/);
+assert.match(consentArea, /개인정보를 적지 마세요/);
+assert.match(write, /ai_consent_version === "ai-v2"/);
 assert.match(repo, /submit_experience_with_consent/);
 assert.match(repo, /save_my_post_with_consent/);
 assert.match(repo, /commit_rich_post_with_consent/);

@@ -24,14 +24,16 @@ import {
   userBookmarks,
 } from "./lib/engagementRepo";
 import { isUuid } from "./lib/postMapper";
-import { addRemoteReport, cancelMemberReads, decidePostRevision, loadPostPreviews, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReportStatus, updateReview } from "./lib/postRepo";
+import { addRemoteReport, cancelMemberReads, decidePostRevision, loadStore, lookupSubmission, submitExperience, subscribeStore, updateReportStatus, updateReview } from "./lib/postRepo";
 
 const Ctx = createContext(null);
 
 export function StoreProvider({ children }) {
-  const [store, setStore] = useState({ posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: false });
+  const [loaded, setStore] = useState({ posts: [], reports: [], revisions: [] });
   const [session, setSession] = useState(() => getSession());
   const [authReady, setAuthReady] = useState(false);
+  const scope = session?.isCampusMember ? session.userId + ":" + session.role : "guest";
+  const store = loaded?.scope === scope ? loaded : { posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: false };
   const [runtimeConfig, setRuntimeConfig] = useState(() => getRuntimeConfig());
   const [engagement, setEngagement] = useState(() => loadEngagement());
   const refreshGen = useRef(0);
@@ -42,7 +44,7 @@ export function StoreProvider({ children }) {
     const gen = ++refreshGen.current;
     const next = await loadStore({ admin });
     if (signedOut.current || gen !== refreshGen.current || !getSession()?.isCampusMember) return;
-    setStore(next);
+    setStore({ ...next, scope });
     try {
       const ids = await listPublicLikesRemote(getViewerId());
       if (signedOut.current || gen !== refreshGen.current || !getSession()?.isCampusMember) return;
@@ -56,23 +58,14 @@ export function StoreProvider({ children }) {
     setStore((cur) => (cur.dbError || cur.reportsError ? { ...cur, dbError: "", reportsError: "" } : cur));
   }
 
-  async function showPreviews() {
-    const gen = ++refreshGen.current;
-    clearDbError();
-    const next = await loadPostPreviews();
-    if (gen !== refreshGen.current || getSession()?.isCampusMember) return;
-    setStore({
-      posts: next.posts || [],
-      reports: [],
-      revisions: [],
-      dbError: next.dbReady ? "" : next.dbError || "",
-      reportsError: "",
-      dbReady: Boolean(next.dbReady),
-    });
+  function clearMemberData() {
+    refreshGen.current += 1;
+    cancelMemberReads();
+    setStore({ scope: "guest", posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: true });
   }
 
   function patchPostStats(postId, stats) {
-    setStore((cur) => ({
+    setStore((cur) => cur.scope !== scope ? cur : ({
       ...cur,
       posts: cur.posts.map((p) =>
         p.id === postId
@@ -104,9 +97,11 @@ export function StoreProvider({ children }) {
     if (!authReady) return undefined;
     const allowed = Boolean(session?.userId && session.isCampusMember);
     if (!allowed) {
-      showPreviews();
+      signedOut.current = true;
+      clearMemberData();
       return undefined;
     }
+    clearMemberData();
     signedOut.current = false;
     refresh(session.role === "admin");
     return subscribeStore(() => refresh(session.role === "admin"));
@@ -144,12 +139,10 @@ export function StoreProvider({ children }) {
       viewerId,
       async signOut() {
         signedOut.current = true;
-        refreshGen.current += 1;
-        cancelMemberReads();
-        setStore({ posts: [], reports: [], revisions: [], dbError: "", reportsError: "", dbReady: false });
+        clearMemberData();
         await authSignOut();
         setSession(null);
-        await showPreviews();
+        clearMemberData();
       },
       likesOf,
       viewsOf,
