@@ -4,7 +4,7 @@ export const WRITING_SECTIONS = [
   { key: "content", field: "content", title: "경험 내용", required: true, hint: "어떤 경험이었는지 적어 주세요. 이 항목은 필수입니다." },
   { key: "preparation", field: "preparationProcess", title: "준비 과정", required: false, hint: "어떻게 준비했는지 적어도 됩니다. 비워 두어도 됩니다." },
   { key: "difficulties", field: "difficulties", title: "어려웠던 점", required: false, hint: "막혔던 부분과 어떻게 넘겼는지 적어도 됩니다." },
-  { key: "advice", field: "adviceToJuniors", title: "후배에게 전하는 말", required: false, hint: "같은 경험을 준비하는 후배에게 남길 말을 적어도 됩니다." },
+  { key: "advice", field: "adviceToJuniors", title: "후배에게 전하는 말", required: false, hint: "후배에게 해 주고 싶은 말을 적어 주세요." },
 ];
 
 const FONT_SIZES = new Set(["16px", "18px", "20px"]);
