@@ -325,7 +325,8 @@ export function consumeReturnPath() {
   }
 }
 
-export async function loginWithGoogle() {
+export async function loginWithGoogle(accepted) {
+  if (accepted !== true) throw new AuthError("개인정보 수집·이용 동의가 필요합니다.");
   if (!isSupabaseConfigured()) throw new AuthError(supabaseConfigError());
   const supabase = getSupabase();
   const { error } = await supabase.auth.signInWithOAuth({

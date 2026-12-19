@@ -11,11 +11,11 @@ function Item({ title, children }) {
   );
 }
 
-export function PrivacyPage() {
+export function PrivacyPage({ embedded = false }) {
   const missing = missingPrivacyFields();
   return (
-    <article className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-2xl font-bold text-navy-950">개인정보 처리방침</h1>
+    <article className={embedded ? "" : "mx-auto max-w-3xl px-4 py-8"}>
+      {!embedded && <h1 className="text-2xl font-bold text-navy-950">개인정보 처리방침</h1>}
       <p className="mt-3 text-base leading-[1.7] text-slate-700">
         잇고는 가천대학교 행정학과 수업 과제로 만든 구성원용 경험정보 서비스입니다. 학교의 공식 운영 서비스가 아닙니다.
       </p>
@@ -87,9 +87,9 @@ export function PrivacyPage() {
         <p>{PRIVACY_OPERATOR.effectiveDate || "시행일은 운영자가 확정한 뒤 표시합니다."}</p>
       </Item>
 
-      <p className="mt-8">
+      {!embedded && <p className="mt-8">
         <Link to="/" className="text-sm text-accent-600">메인으로</Link>
-      </p>
+      </p>}
     </article>
   );
 }
