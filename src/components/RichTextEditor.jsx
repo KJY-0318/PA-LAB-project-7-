@@ -9,6 +9,7 @@ import Underline from "@tiptap/extension-underline";
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { collectMediaIds, mediaKey } from "../domain/richDoc.js";
+import { editorKeyboardInset } from "../domain/editorKeyboard.js";
 import { classifyPhotoNode, photoPlaceholder } from "../domain/photoReason.js";
 import { createClientMediaId, localImageError, photoBudgetError } from "../domain/editorPhotos.js";
 import { splitUnified, unifiedFromFields, WRITING_SECTIONS } from "../domain/tiptapDoc.js";
@@ -495,6 +496,7 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
   const [preview, setPreview] = useState(() => splitUnified(unifiedFromFields(initialFields, initialDocs)).sections);
   const [previews, setPreviews] = useState([]);
   const [note, setNote] = useState("");
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const [menu, setMenu] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const fileInput = useRef(null);
@@ -618,7 +620,7 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
     content: unifiedFromFields(initialFields, initialDocs),
     editorProps: {
       attributes: {
-        class: "pb-[46dvh] text-[17px] leading-[1.8] text-slate-900 outline-none sm:pb-0 sm:text-[18px]",
+        class: "text-[17px] leading-[1.8] text-slate-900 outline-none sm:text-[18px]",
         lang: "ko",
       },
       handleScrollToSelection(view) {
@@ -700,12 +702,26 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
     editor.on("update", onTyping);
     editor.on("selectionUpdate", onTyping);
     const viewport = window.visualViewport;
-    viewport?.addEventListener("resize", onViewport);
+    const mobile = window.matchMedia("(max-width: 767px)");
+    const syncKeyboard = () => {
+      if (editor.isDestroyed) return;
+      setKeyboardInset(editorKeyboardInset(editor.isFocused, mobile.matches, window.innerHeight, viewport));
+      onViewport();
+    };
+    const clearKeyboard = () => setKeyboardInset(0);
+    editor.on("focus", syncKeyboard);
+    editor.on("blur", clearKeyboard);
+    window.addEventListener("resize", syncKeyboard);
+    viewport?.addEventListener("resize", syncKeyboard);
+    syncKeyboard();
     viewport?.addEventListener("scroll", onViewport);
     return () => {
       editor.off("update", onTyping);
       editor.off("selectionUpdate", onTyping);
-      viewport?.removeEventListener("resize", onViewport);
+      editor.off("focus", syncKeyboard);
+      editor.off("blur", clearKeyboard);
+      window.removeEventListener("resize", syncKeyboard);
+      viewport?.removeEventListener("resize", syncKeyboard);
       viewport?.removeEventListener("scroll", onViewport);
     };
   }, [editor]);
@@ -817,7 +833,7 @@ export function RichTextEditor({ initialFields, initialDocs, existingPhotos = []
         />
       </div>
       {note ? <p className="px-3 pt-2 text-sm text-red-800">{note}</p> : null}
-      <EditorContent editor={editor} />
+      <EditorContent editor={editor} style={{ paddingBottom: keyboardInset }} />
       {previewOpen ? (
         <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-navy-950/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="작성 내용 미리보기">
           <div className="flex h-full w-full flex-col bg-white sm:h-auto sm:max-h-[85vh] sm:max-w-3xl sm:rounded-xl sm:shadow-xl">
